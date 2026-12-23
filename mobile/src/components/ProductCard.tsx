@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { colors, fonts, radius } from "@/lib/theme";
 import { discountPercent, formatNPR, pickLang, productName } from "@/shared/format";
@@ -29,6 +29,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
   const [w, setW] = useState(0);
   const [idx, setIdx] = useState(0);
+  const photoScroll = useRef<ScrollView>(null);
 
   const name = productName(product, lang);
   const off = discountPercent(product.price, product.compare_at_price);
@@ -46,11 +47,17 @@ export default function ProductCard({ product }: { product: Product }) {
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.sand }}>
         {images.length > 0 && w > 0 ? (
           <ScrollView
+            ref={photoScroll}
             horizontal
             pagingEnabled
             nestedScrollEnabled
+            scrollEnabled={images.length > 1}
             showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(e) => setIdx(Math.round(e.nativeEvent.contentOffset.x / w))}
+            scrollEventThrottle={32}
+            onScroll={({ nativeEvent }) => {
+              const page = Math.round(nativeEvent.contentOffset.x / w);
+              setIdx(Math.min(images.length - 1, Math.max(0, page)));
+            }}
             style={{ width: "100%", height: "100%" }}
           >
             {images.map((uri, i) => (
@@ -97,13 +104,26 @@ export default function ProductCard({ product }: { product: Product }) {
         ) : null}
       </View>
 
-      {/* dots: one per photo */}
-      <View style={{ height: 14, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4 }}>
-        {images.length > 1
-          ? images.map((_, i) => (
-              <View key={i} style={{ width: i === idx ? 7 : 5, height: i === idx ? 7 : 5, borderRadius: 4, backgroundColor: i === idx ? colors.brand : colors.line }} />
-            ))
-          : null}
+      <View style={{ minHeight: 14, flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
+        {images.length > 1 && images.map((uri, i) => (
+          <Pressable
+            key={uri + i}
+            accessibilityRole="button"
+            accessibilityLabel={`${name} (${i + 1}/${images.length})`}
+            accessibilityState={{ selected: i === idx }}
+            onPress={() => photoScroll.current?.scrollTo({ x: i * w, animated: true })}
+            style={{ width: 24, height: 24, justifyContent: "center", alignItems: "center" }}
+          >
+            <View
+              style={{
+                width: i === idx ? 7 : 5,
+                height: i === idx ? 7 : 5,
+                borderRadius: 4,
+                backgroundColor: i === idx ? colors.brand : colors.line,
+              }}
+            />
+          </Pressable>
+        ))}
       </View>
 
       <Pressable accessibilityRole="button" onPress={open} style={{ paddingHorizontal: 12, paddingBottom: 14, gap: 4 }}>
