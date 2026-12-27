@@ -1,12 +1,4 @@
 /** @type {import('next').NextConfig} */
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-let supabaseHost;
-try {
-  supabaseHost = supabaseUrl ? new URL(supabaseUrl).hostname : undefined;
-} catch {
-  supabaseHost = undefined;
-}
-
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -19,15 +11,16 @@ const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
-  images: {
-    remotePatterns: supabaseHost
-      ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }]
-      : [],
-    formats: ["image/avif", "image/webp"],
-  },
+  // Pictures are sent as they are. Converting them on the fly took a small server up to a minute each.
+  // Studio pictures are already compressed, and product photos are shrunk in the browser on upload.
+  images: { unoptimized: true },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+      },
       {
         source: "/sw.js",
         headers: [

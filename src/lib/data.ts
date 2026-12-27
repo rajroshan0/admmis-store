@@ -1,4 +1,6 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { createClient as createPublicClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { Category, Product, StoreSettings } from "@/shared/types";
 
@@ -12,8 +14,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   esewa_enabled: true,
 };
 
-export async function getSettings(): Promise<StoreSettings> {
-  const supabase = await createClient();
+export async function getSettings(client?: SupabaseClient): Promise<StoreSettings> {
+  const supabase = client ?? (await createClient());
   const { data } = await supabase
     .from("store_settings")
     .select("shipping_fee, free_shipping_over, cod_enabled, esewa_enabled")
@@ -22,8 +24,8 @@ export async function getSettings(): Promise<StoreSettings> {
   return data ?? DEFAULT_SETTINGS;
 }
 
-export async function getCategories(): Promise<Category[]> {
-  const supabase = await createClient();
+export async function getCategories(client?: SupabaseClient): Promise<Category[]> {
+  const supabase = client ?? (await createClient());
   const { data, error } = await supabase
     .from("categories")
     .select("*")
@@ -49,8 +51,8 @@ function sanitizeSearch(q: string): string {
   return q.replace(/[%,()*\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
-export async function getProducts(opts: ProductQuery = {}): Promise<Product[]> {
-  const supabase = await createClient();
+export async function getProducts(opts: ProductQuery = {}, client?: SupabaseClient): Promise<Product[]> {
+  const supabase = client ?? (await createClient());
   let query = supabase.from("products").select(PRODUCT_SELECT).eq("is_active", true);
 
   let categoryId = opts.categoryId;
@@ -90,6 +92,27 @@ export async function getProducts(opts: ProductQuery = {}): Promise<Product[]> {
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as Product[];
 }
+
+/**
+ * Everything the home page shows, remembered for a minute so visitors don't wait for the database.
+ * It reads as a signed-out visitor, so nothing private can end up in the shared copy.
+ */
+export const getHomeData = unstable_cache(
+  async () => {
+    const visitor = createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const [categories, featured, newest, settings] = await Promise.all([
+      getCategories(visitor),
+      getProducts({ featured: true, limit: 12 }, visitor),
+      getProducts({ sort: "new", limit: 40 }, visitor),
+      getSettings(visitor),
+    ]);
+    return { categories, featured, newest, settings };
+  },
+  ["home"],
+  { revalidate: 60 },
+);
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   const supabase = await createClient();

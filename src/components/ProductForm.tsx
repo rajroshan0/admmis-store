@@ -46,7 +46,7 @@ export default function ProductForm({ categories, product }: { categories: Categ
       const added: string[] = [];
       for (const file of Array.from(files)) {
         if (!file.type.startsWith("image/")) continue;
-        const { blob, ext } = await resizeImage(file);
+        const { blob, ext } = await resizeImage(file, 1200, 0.8);
         const path = `${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("product-images")

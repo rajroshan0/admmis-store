@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Wearer } from "@/lib/tryon";
 
 export interface Outfit {
@@ -22,9 +22,19 @@ export default function StudioModel({ who, outfits, worn, place }: {
   if (look.worn !== worn) setLook({ worn, previous: look.worn, change: look.change + 1 });
   const { change, previous } = look;
 
+  // The outfit on show loads first; the others wait until the page has finished loading.
+  const [loadAll, setLoadAll] = useState(false);
+  useEffect(() => {
+    const ready = () => setLoadAll(true);
+    if (document.readyState === "complete") ready();
+    else window.addEventListener("load", ready, { once: true });
+    return () => window.removeEventListener("load", ready);
+  }, []);
+  const loaded = outfits.filter((o) => loadAll || o.slug === worn || o.slug === previous);
+
   return (
     <div className={`studio-model studio-${who} is-${place}`} aria-hidden={place === "away"}>
-      {outfits.map((o) => (
+      {loaded.map((o) => (
         <Image
           key={o.slug ?? "everyday"}
           src={o.image}

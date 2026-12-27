@@ -5,7 +5,7 @@ import Marquee from "@/components/Marquee";
 import ProductCard from "@/components/ProductCard";
 import StudioHero from "@/components/StudioHero";
 import { CashIcon, PhoneIcon, SwapIcon, TruckIcon } from "@/components/Icons";
-import { getCategories, getProducts, getSettings, totalStock } from "@/lib/data";
+import { getHomeData, totalStock } from "@/lib/data";
 import { heroImagePath } from "@/lib/hero";
 import { getT } from "@/lib/lang";
 import { GARMENTS, studioCopy } from "@/lib/looks";
@@ -23,12 +23,9 @@ function readyFirst(products: Product[]): Product[] {
 }
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ try?: string }> }) {
-  const { lang, t } = await getT();
-  const [categories, allFeatured, allNewest, settings] = await Promise.all([
-    getCategories(),
-    getProducts({ featured: true, limit: 12 }),
-    getProducts({ sort: "new", limit: 40 }),
-    getSettings(),
+  const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest, settings }] = await Promise.all([
+    getT(),
+    getHomeData(),
   ]);
 
   const featured = readyFirst(allFeatured).slice(0, 4);
