@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
+import { stockOf } from "@/lib/card";
 import { pickLang } from "@/shared/format";
 import type { Category, Lang, Product } from "@/shared/types";
 
@@ -14,11 +15,16 @@ export default function CategoryBrowse({
   lang,
   categories,
   products,
+  above,
+  tryOn,
   labels,
 }: {
   lang: Lang;
   categories: Category[];
   products: Product[];
+  /** Products already shown higher on the page. The first chip leaves them out. */
+  above: string[];
+  tryOn: boolean;
   labels: { heading: string; newest: string; viewAll: string; empty: string };
 }) {
   const [active, setActive] = useState<string>("new");
@@ -32,7 +38,10 @@ export default function CategoryBrowse({
   // Only offer categories that actually have products.
   const chips = categories.filter((c) => (counts.get(c.id) ?? 0) > 0);
   const current = chips.find((c) => c.id === active);
-  const shown = (active === "new" ? products : products.filter((p) => p.category_id === active)).slice(0, 8);
+  const newest = products.filter((p) => !above.includes(p.id));
+  const shown = (active === "new" ? newest : products.filter((p) => p.category_id === active)).slice(0, 8);
+  // Don't leave a sold-out product alone on the last row. It is still in the shop.
+  while (shown.length > 4 && shown.length % 4 > 0 && stockOf(shown[shown.length - 1]) === 0) shown.pop();
 
   return (
     <section className="container-page pt-14 sm:pt-20">
@@ -51,7 +60,7 @@ export default function CategoryBrowse({
         aria-label={labels.heading}
         className="-mx-4 mt-5 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {[{ id: "new", label: labels.newest, n: products.length }, ...chips.map((c) => ({ id: c.id, label: pickLang(lang, c.name_en, c.name_ne), n: counts.get(c.id) ?? 0 }))].map(
+        {[{ id: "new", label: labels.newest, n: newest.length }, ...chips.map((c) => ({ id: c.id, label: pickLang(lang, c.name_en, c.name_ne), n: counts.get(c.id) ?? 0 }))].map(
           (c) => (
             <button
               key={c.id}
@@ -73,7 +82,7 @@ export default function CategoryBrowse({
       ) : (
         <div role="tabpanel" className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {shown.map((p) => (
-            <ProductCard key={p.id} product={p} lang={lang} />
+            <ProductCard key={p.id} product={p} lang={lang} tryOn={tryOn} />
           ))}
         </div>
       )}

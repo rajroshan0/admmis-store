@@ -11,6 +11,9 @@ export const CONSENT_VERSION = "personal-tryon-v3";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
+/** Try-on is on, or the site runs on the owner's computer, where its buttons always show. */
+export const isTryOnShown = () => isPersonalTryOnEnabled() || process.env.NODE_ENV === "development";
+
 export function isPersonalTryOnEnabled() {
   const key = process.env.ANYAIGC_API_KEY?.trim();
   return process.env.PERSONAL_TRYON_ENABLED === "true" && Boolean(key) && key !== "YOUR_EXISTING_API_KEY";

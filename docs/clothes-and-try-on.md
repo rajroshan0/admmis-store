@@ -61,3 +61,11 @@ Page: `src/app/account/page.tsx`. Texts: `src/lib/accountCopy.ts`.
 ## Background of try-on pictures
 The AI uses `public/images/studio/background-tryon.webp` (3:4, 1056x1408). It is the middle of `background-janaki-mandir.webp`.
 If you change the showroom image, make a new cut of it in the same size and save it under the same name.
+
+## Product cards
+
+- **Try on button:** shows on women's and men's products that have a photo and a colour in stock, once try-on is switched on.
+- **Colour dots:** the dot colours are listed in `src/lib/card.ts`. A colour name that isn't in the list is shown as a word.
+- **Second photo:** the second photo you upload appears when a mouse points at the card. Put the best photo of the full item first.
+- **"Only 5 left":** shows when 5 or fewer pieces are left in total (`LOW_STOCK` in `src/lib/card.ts`).
+- **Landing page:** products without a photo are left out, and sold-out products go last. The Featured row appears once there are at least 4 featured products and 4 others, all with a photo and in stock.

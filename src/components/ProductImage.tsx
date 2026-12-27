@@ -7,20 +7,22 @@ export default function ProductImage({
   sizes,
   priority = false,
   className = "",
+  initial: letterFrom = alt,
 }: {
   src?: string | null;
   alt: string;
   sizes: string;
   priority?: boolean;
   className?: string;
+  /** Name for the placeholder letter, when `alt` is empty because the name is written beside the photo. */
+  initial?: string;
 }) {
   if (!src) {
-    const initial = alt.trim().charAt(0).toUpperCase() || "A";
+    const initial = letterFrom.trim().charAt(0).toUpperCase() || "A";
     return (
       <div
         className={`flex h-full w-full items-center justify-center bg-gradient-to-br from-sand to-line ${className}`}
-        role="img"
-        aria-label={alt}
+        {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}
       >
         <span className="font-display text-5xl text-ink-mute/60">{initial}</span>
       </div>

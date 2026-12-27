@@ -5,54 +5,57 @@ import Marquee from "@/components/Marquee";
 import ProductCard from "@/components/ProductCard";
 import StudioHero from "@/components/StudioHero";
 import { CashIcon, PhoneIcon, SwapIcon, TruckIcon } from "@/components/Icons";
-import { getHomeData, totalStock } from "@/lib/data";
+import { getHomeData, getProductBySlug } from "@/lib/data";
+import { soldOutLast, stockOf } from "@/lib/card";
 import { heroImagePath } from "@/lib/hero";
 import { getT } from "@/lib/lang";
 import { GARMENTS, studioCopy } from "@/lib/looks";
 import { offer } from "@/lib/offer";
-import { isPersonalTryOnEnabled, tryOnLimits } from "@/lib/personalTryonServer";
-import { wearerOf } from "@/lib/tryon";
+import { isPersonalTryOnEnabled, isTryOnShown, tryOnLimits } from "@/lib/personalTryonServer";
+import { tryOnColors, wearerOf } from "@/lib/tryon";
 import { tryOnCopy } from "@/lib/tryonCopy";
 import { formatNPR, pickLang, productName } from "@/shared/format";
-import type { Product } from "@/shared/types";
 
-/** Products with a photo and stock come first; otherwise the order is unchanged. */
-function readyFirst(products: Product[]): Product[] {
-  const score = (p: Product) => (p.images.length > 0 ? 2 : 0) + (totalStock(p) > 0 ? 1 : 0);
-  return [...products].sort((a, b) => score(b) - score(a));
-}
+const ROW = 4;
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ try?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ try?: string; item?: string }> }) {
   const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest, settings }] = await Promise.all([
     getT(),
     getHomeData(),
   ]);
 
-  const featured = readyFirst(allFeatured).slice(0, 4);
-  const newest = readyFirst(allNewest);
+  // Products without a photo are left out here; they are still in the shop.
+  const newest = soldOutLast(allNewest.filter((p) => p.images[0]));
+  const best = allFeatured.filter((p) => p.images[0] && stockOf(p) > 0).slice(0, ROW);
+  // Featured gets its own row only when there are enough other products to fill the next section.
+  const others = newest.filter((p) => stockOf(p) > 0 && !best.some((b) => b.id === p.id));
+  const featured = best.length === ROW && others.length >= ROW ? best : [];
   const heroPhoto = heroImagePath();
 
+  const { try: asked, item } = await searchParams;
+  const listed = [...allNewest, ...allFeatured];
+  // A card's "Try on" button can ask for a product that isn't in the lists above.
+  const wanted = item && !listed.some((p) => p.slug === item) ? await getProductBySlug(String(item)) : null;
+
   // The rail: garments with their own cut-out first, then any other Women or Men product with a photo and stock.
-  const rail = [...new Map([...allNewest, ...allFeatured].map((p) => [p.slug, p])).values()].flatMap((product) => {
+  const rail = [...new Map([...(wanted ? [wanted] : []), ...listed].map((p) => [p.slug, p])).values()].flatMap((product) => {
     const cutOut = GARMENTS.findIndex((g) => g.slug === product.slug);
     const wearer = wearerOf(product.categories?.slug);
-    if (!wearer || (cutOut < 0 && (!product.images[0] || totalStock(product) === 0))) return [];
-    const colors = (product.product_variants ?? []).flatMap((v) => (v.stock > 0 && v.color ? [v.color.trim()] : []));
+    if (!wearer || (cutOut < 0 && (!product.images[0] || stockOf(product) === 0))) return [];
     return [{
       ...(GARMENTS[cutOut] ?? { slug: product.slug, rail: product.images[0], width: 7, height: 9, card: true }),
       id: product.id,
       name: productName(product, lang),
       price: formatNPR(product.price),
-      soldOut: totalStock(product) === 0,
+      soldOut: stockOf(product) === 0,
       wearer,
-      // Try-on needs a product photo to copy the garment from.
-      colors: product.images[0] ? [...new Set(colors)] : [],
-      order: cutOut < 0 ? GARMENTS.length : cutOut,
+      colors: tryOnColors(product),
+      order: cutOut >= 0 ? cutOut : product.slug === item ? GARMENTS.length : GARMENTS.length + 1,
     }];
   });
   const garments = rail.sort((a, b) => a.order - b.order).slice(0, 12);
   const tryOnReady = isPersonalTryOnEnabled();
-  const asked = (await searchParams).try;
+  const tryOnShown = isTryOnShown();
   const categoryHref = (slug: string) =>
     categories.some((c) => c.slug === slug) ? `/shop?category=${slug}` : "/shop";
 
@@ -83,12 +86,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         shopHref={{ woman: categoryHref("women"), man: categoryHref("men"), couple: offer.href }}
         // Hidden on the live site until it is switched on (see AI try-on in .env.example)
         tryOn={
-          tryOnReady || process.env.NODE_ENV === "development"
+          tryOnShown
             ? {
                 enabled: tryOnReady,
                 limit: tryOnLimits().userLimit,
                 labels: tryOnCopy(lang),
                 open: asked === "woman" || asked === "man" || asked === "couple" ? asked : null,
+                item: item ? String(item) : null,
               }
             : null
         }
@@ -106,13 +110,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
           <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {featured.map((p, i) => (
-              <ProductCard key={p.id} product={p} lang={lang} priority={i < 2} />
+              <ProductCard key={p.id} product={p} lang={lang} priority={i < 2} tryOn={tryOnShown} />
             ))}
           </div>
         </section>
       )}
 
-      {offer.active && heroPhoto && (
+      {offer.active && heroPhoto && featured.length > 0 && (
         <FestiveBanner lang={lang} photo={heroPhoto} cta={t("home.hero_cta")} offLabel={t("offer.off")} />
       )}
 
@@ -121,8 +125,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         lang={lang}
         categories={categories}
         products={newest}
+        above={featured.map((p) => p.id)}
+        tryOn={tryOnShown}
         labels={{ heading: t("home.categories"), newest: t("home.new"), viewAll: t("home.view_all"), empty: t("home.empty") }}
       />
+
+      {offer.active && heroPhoto && featured.length === 0 && (
+        <FestiveBanner lang={lang} photo={heroPhoto} cta={t("home.hero_cta")} offLabel={t("offer.off")} />
+      )}
 
       {/* Trust strip */}
       <section className="mt-16 bg-sand sm:mt-24">

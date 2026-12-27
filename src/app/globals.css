@@ -250,3 +250,10 @@ html[lang="ne"] .studio h1 { line-height: 1.4; }
   }
   .look-scan { display: none; }
 }
+
+/* Second product photo: appears when a mouse points at the card. Phones never load it. */
+.card-second { display: none; }
+@media (hover: hover) {
+  .group:hover > div > .card-second { display: block; animation: card-second 0.35s ease-out; }
+}
+@keyframes card-second { from { opacity: 0; } }

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { getCategories, getProducts, type ProductSort } from "@/lib/data";
+import { soldOutLast } from "@/lib/card";
 import { getT } from "@/lib/lang";
+import { isTryOnShown } from "@/lib/personalTryonServer";
 import { pickLang } from "@/shared/format";
 
 export const metadata: Metadata = { title: "Shop" };
@@ -19,10 +21,13 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
   const category = sp.category ?? "";
   const sort: ProductSort = SORTS.includes(sp.sort as ProductSort) ? (sp.sort as ProductSort) : "new";
 
-  const [categories, products] = await Promise.all([
+  const [categories, found] = await Promise.all([
     getCategories(),
     getProducts({ q, categorySlug: category || undefined, sort }),
   ]);
+
+  const products = soldOutLast(found);
+  const tryOn = isTryOnShown();
 
   const href = (over: Partial<{ q: string; category: string; sort: string }>) => {
     const params = new URLSearchParams();
@@ -101,7 +106,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p, i) => (
-            <ProductCard key={p.id} product={p} lang={lang} priority={i < 4} />
+            <ProductCard key={p.id} product={p} lang={lang} priority={i < 4} tryOn={tryOn} />
           ))}
         </div>
       )}

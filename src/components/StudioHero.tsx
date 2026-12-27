@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import ClothesRail, { type RailGarment } from "@/components/ClothesRail";
 import StudioModel, { type Outfit } from "@/components/StudioModel";
 import TryOnPhotos from "@/components/TryOnPhotos";
@@ -26,14 +27,15 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
   labels: StudioCopy;
   shopHref: Record<TryOnSubject, string>;
   /** Null hides try-on completely. */
-  tryOn: { enabled: boolean; limit: number; labels: TryOnCopy; open: TryOnSubject | null } | null;
+  tryOn: { enabled: boolean; limit: number; labels: TryOnCopy; open: TryOnSubject | null; item: string | null } | null;
 }) {
   const [view, setView] = useState<TryOnSubject>(tryOn?.open ?? "couple");
   const [trying, setTrying] = useState(Boolean(tryOn?.open));
   const [ownPhoto, setOwnPhoto] = useState(true);
   const [picks, setPicks] = useState<Picks>(() => {
     const first = garments.find((g) => g.worn && g.wearer === "woman");
-    return { woman: first ? { slug: first.slug, color: first.colors[0] ?? "" } : null, man: null };
+    const start: Picks = { woman: first ? { slug: first.slug, color: first.colors[0] ?? "" } : null, man: null };
+    return { ...start, ...(tryOn?.open && asPick(garments, tryOn.item)) };
   });
   const [last, setLast] = useState<Wearer>("woman");
   const section = useRef<HTMLElement>(null);
@@ -61,6 +63,27 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
   ];
   const place = (w: Wearer) => (view === "couple" ? "pair" : view === w ? "solo" : "away");
 
+  // A "Try on" button on a product card leads to /?try=woman&item=product. Opening it empties that part
+  // of the address, so the same button works again later.
+  const params = useSearchParams();
+  const askedView = VIEWS.find((v) => v === params.get("try"));
+  const askedItem = params.get("item");
+  useEffect(() => {
+    if (!tryOn || !askedView) return;
+    if (!busy) {
+      setTrying(true);
+      setView(askedView);
+      setPicks((now) => ({ ...now, ...asPick(garments, askedItem) }));
+      if (askedView !== "couple") setLast(askedView);
+      room.clear();
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("try");
+    url.searchParams.delete("item");
+    window.history.replaceState(null, "", url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per request in the address
+  }, [askedView, askedItem]);
+
   function choose(next: TryOnSubject) {
     setView(next);
     room.clear();
@@ -83,7 +106,7 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
   const canCreate =
     !!account && !busy && account.remaining > 0 && chosen.length > 0 && (!ownPhoto || photos.length > 0);
 
-  const loginHref = `/login?next=${encodeURIComponent(`/?try=${view}`)}`;
+  const loginHref = `/login?next=${encodeURIComponent(`/?try=${view}${chosen[0] ? `&item=${chosen[0].slug}` : ""}`)}`;
 
   function create() {
     stage.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -390,6 +413,12 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
       </div>
     </section>
   );
+}
+
+/** This garment as the chosen one for whoever wears it. Empty when it isn't on the rail. */
+function asPick(garments: RailGarment[], slug: string | null): Partial<Picks> {
+  const g = garments.find((x) => x.slug === slug);
+  return g ? { [g.wearer]: { slug: g.slug, color: g.colors[0] ?? "" } } : {};
 }
 
 /** Used only while try-on is hidden, when nothing can fail. */

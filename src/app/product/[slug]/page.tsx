@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import ProductCard from "@/components/ProductCard";
+import { isTryOnShown } from "@/lib/personalTryonServer";
 import ProductImage from "@/components/ProductImage";
 import { getProductBySlug, getProducts } from "@/lib/data";
 import { getT } from "@/lib/lang";
@@ -136,7 +137,7 @@ export default async function ProductPage({ params, searchParams }: {
           <h2 className="text-2xl font-semibold">{t("product.related")}</h2>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {related.map((p) => (
-              <ProductCard key={p.id} product={p} lang={lang} />
+              <ProductCard key={p.id} product={p} lang={lang} tryOn={isTryOnShown()} />
             ))}
           </div>
         </section>
@@ -152,7 +153,7 @@ export default async function ProductPage({ params, searchParams }: {
           </div>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {more.map((p) => (
-              <ProductCard key={p.id} product={p} lang={lang} />
+              <ProductCard key={p.id} product={p} lang={lang} tryOn={isTryOnShown()} />
             ))}
           </div>
         </section>

@@ -10,7 +10,7 @@ import { getAccount, getPurchases, getRecommendations } from "@/lib/account";
 import { accountCopy } from "@/lib/accountCopy";
 import { requireUser } from "@/lib/auth";
 import { getT } from "@/lib/lang";
-import { isPersonalTryOnEnabled } from "@/lib/personalTryonServer";
+import { isPersonalTryOnEnabled, isTryOnShown } from "@/lib/personalTryonServer";
 import { productHref } from "@/lib/tryon";
 import { tryOnCopy } from "@/lib/tryonCopy";
 import { formatNPR } from "@/shared/format";
@@ -98,7 +98,7 @@ export default async function AccountPage() {
               <h2 className="text-2xl font-semibold">{purchases.length > 0 ? labels.forYou : labels.newIn}</h2>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {recommended.map((p) => (
-                  <ProductCard key={p.id} product={p} lang={lang} />
+                  <ProductCard key={p.id} product={p} lang={lang} tryOn={isTryOnShown()} />
                 ))}
               </div>
             </section>
