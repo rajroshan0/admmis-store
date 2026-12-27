@@ -1,26 +1,110 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import AccountForm from "@/components/AccountForm";
+import AccountLooks from "@/components/AccountLooks";
+import AccountPhoto from "@/components/AccountPhoto";
+import { formatDate, StatusBadge } from "@/components/OrderBits";
+import ProductCard from "@/components/ProductCard";
+import ProductImage from "@/components/ProductImage";
+import { getAccount, getPurchases, getRecommendations } from "@/lib/account";
+import { accountCopy } from "@/lib/accountCopy";
 import { requireUser } from "@/lib/auth";
 import { getT } from "@/lib/lang";
-import { createClient } from "@/lib/supabase/server";
+import { isPersonalTryOnEnabled } from "@/lib/personalTryonServer";
+import { productHref } from "@/lib/tryon";
+import { tryOnCopy } from "@/lib/tryonCopy";
+import { formatNPR } from "@/shared/format";
 
 export const metadata: Metadata = { title: "My account" };
 
 export default async function AccountPage() {
   const user = await requireUser("/account");
-  const { t } = await getT();
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle();
+  const { lang } = await getT();
+  const labels = accountCopy(lang);
+  const [account, purchases] = await Promise.all([getAccount(user.id), getPurchases(user.id)]);
+  const recommended = await getRecommendations(purchases);
+  const { name, phone, address, city, district } = account;
 
   return (
-    <div className="container-page max-w-xl py-8 sm:py-12">
-      <h1 className="mb-6 text-3xl font-semibold sm:text-4xl">{t("account.title")}</h1>
-      <AccountForm
-        userId={user.id}
-        email={user.email ?? ""}
-        fullName={profile?.full_name ?? ""}
-        phone={profile?.phone ?? ""}
-      />
+    <div className="container-page py-8 sm:py-12">
+      <h1 className="text-balance text-3xl font-semibold sm:text-4xl">
+        {name ? labels.hello.replace("{name}", name) : labels.helloNoName}
+      </h1>
+      <p className="mt-1 text-ink-soft">{labels.since.replace("{date}", formatDate(user.created_at, lang))}</p>
+
+      <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[24rem_minmax(0,1fr)] lg:gap-12">
+        <div className="card h-fit space-y-6 p-5 sm:p-6">
+          <AccountPhoto userId={user.id} path={account.avatarPath} url={account.avatarUrl} editable={account.canSaveAll} labels={labels} />
+          {!account.canSaveAll && process.env.NODE_ENV === "development" && (
+            <p className="text-sm font-medium text-brand-dark">{labels.setup}</p>
+          )}
+          <AccountForm
+            userId={user.id}
+            email={user.email ?? ""}
+            details={{ name, phone, address, city, district }}
+            withAddress={account.canSaveAll}
+            labels={labels}
+          />
+        </div>
+
+        <div className="space-y-12">
+          <section>
+            <div className="flex flex-wrap items-end justify-between gap-x-4">
+              <h2 className="text-2xl font-semibold">{labels.bought}</h2>
+              <Link href="/orders" className="studio-link text-brand-dark">{labels.allOrders}</Link>
+            </div>
+            {purchases.length === 0 ? (
+              <div className="mt-3">
+                <p className="text-ink-soft">{labels.nothing}</p>
+                <Link href="/shop" className="btn-primary mt-4">{labels.shop}</Link>
+              </div>
+            ) : (
+              <ul className="mt-2 divide-y divide-line">
+                {purchases.slice(0, 8).map((p) => (
+                  <li key={p.id} className="flex gap-4 py-4">
+                    <div className="relative h-28 w-[5.6rem] shrink-0 overflow-hidden rounded-xl bg-sand">
+                      <ProductImage src={p.image ?? p.product?.images[0]} alt={p.name} sizes="90px" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                        <p className="font-semibold">{p.name}</p>
+                        <StatusBadge status={p.status} lang={lang} />
+                      </div>
+                      <p className="mt-0.5 text-sm text-ink-soft">
+                        {[p.size, p.color, p.quantity > 1 && labels.quantity.replace("{n}", String(p.quantity))].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="text-sm">
+                        {formatNPR(p.unit_price * p.quantity)} <span className="text-ink-soft">· {formatDate(p.date, lang)}</span>
+                      </p>
+                      <p className="flex flex-wrap gap-x-4">
+                        <Link href={`/orders/${p.order_id}`} className="studio-link">
+                          {labels.order.replace("{n}", String(p.orderNumber))}
+                        </Link>
+                        {p.product && (
+                          <Link href={productHref(p.product.slug, p.color)} className="studio-link text-brand-dark">{labels.again}</Link>
+                        )}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {isPersonalTryOnEnabled() && <AccountLooks labels={labels} text={tryOnCopy(lang)} />}
+
+          {recommended.length > 0 && (
+            <section>
+              <h2 className="text-2xl font-semibold">{purchases.length > 0 ? labels.forYou : labels.newIn}</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                {recommended.map((p) => (
+                  <ProductCard key={p.id} product={p} lang={lang} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

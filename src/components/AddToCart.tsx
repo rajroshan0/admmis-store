@@ -9,7 +9,14 @@ import { CheckIcon, MinusIcon, PlusIcon } from "@/components/Icons";
 import { MAX_QTY_PER_LINE } from "@/shared/cart";
 import type { Product } from "@/shared/types";
 
-export default function AddToCart({ product }: { product: Product }) {
+/** The value when there is exactly one to choose from. */
+function only(values: (string | null)[]): string | null {
+  const unique = [...new Set(values)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
+/** `wantedColor` comes from the web address (?color=Blue), for example from a try-on picture. */
+export default function AddToCart({ product, wantedColor }: { product: Product; wantedColor?: string }) {
   const { t } = useLang();
   const cart = useCart();
   const router = useRouter();
@@ -18,9 +25,20 @@ export default function AddToCart({ product }: { product: Product }) {
   const sizes = useMemo(() => [...new Set(variants.map((v) => v.size).filter((s): s is string => !!s))], [variants]);
   const colors = useMemo(() => [...new Set(variants.map((v) => v.color).filter((c): c is string => !!c))], [variants]);
 
-  // Pre-select when there is only one choice.
-  const [size, setSize] = useState<string | null>(sizes.length === 1 ? sizes[0] : null);
-  const [color, setColor] = useState<string | null>(colors.length === 1 ? colors[0] : null);
+  // Keeps the current choice if it is in stock with the new one, or picks the only one that is.
+  const inStock = variants.filter((v) => v.stock > 0);
+  const sizeFor = (c: string | null, current: string | null) =>
+    inStock.some((v) => v.color === c && v.size === current) ? current : only(inStock.filter((v) => v.color === c).map((v) => v.size));
+  const colorFor = (s: string | null, current: string | null) =>
+    inStock.some((v) => v.size === s && v.color === current) ? current : only(inStock.filter((v) => v.size === s).map((v) => v.color));
+
+  // Pre-select the colour that was asked for, or when there is only one choice.
+  const [color, setColor] = useState<string | null>(() => {
+    const wanted = wantedColor?.trim().toLowerCase();
+    const match = wanted ? inStock.find((v) => v.color?.trim().toLowerCase() === wanted)?.color : null;
+    return match ?? (colors.length === 1 ? colors[0] : null);
+  });
+  const [size, setSize] = useState<string | null>(() => (sizes.length === 1 ? sizes[0] : color ? sizeFor(color, null) : null));
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -81,7 +99,7 @@ export default function AddToCart({ product }: { product: Product }) {
           <legend className="label">{t("product.size")}</legend>
           <div className="flex flex-wrap gap-2">
             {sizes.map((s) => {
-              const out = stockFor(s, color) === 0;
+              const out = stockFor(s, null) === 0;
               return (
                 <button
                   key={s}
@@ -90,6 +108,7 @@ export default function AddToCart({ product }: { product: Product }) {
                   aria-pressed={size === s}
                   onClick={() => {
                     setSize(s);
+                    if (needsColor) setColor(colorFor(s, color));
                     setQty(1);
                   }}
                   className={`chip min-w-[3rem] justify-center disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${
@@ -109,7 +128,7 @@ export default function AddToCart({ product }: { product: Product }) {
           <legend className="label">{t("product.color")}</legend>
           <div className="flex flex-wrap gap-2">
             {colors.map((c) => {
-              const out = stockFor(size, c) === 0;
+              const out = stockFor(null, c) === 0;
               return (
                 <button
                   key={c}
@@ -118,6 +137,7 @@ export default function AddToCart({ product }: { product: Product }) {
                   aria-pressed={color === c}
                   onClick={() => {
                     setColor(c);
+                    if (needsSize) setSize(sizeFor(c, size));
                     setQty(1);
                   }}
                   className={`chip disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${

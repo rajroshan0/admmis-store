@@ -14,7 +14,9 @@ function pages(): Record<string, Page> {
       title: "Privacy policy",
       body: [
         `${site.name} ("we", "us") respects your privacy. This page explains what we collect and why.`,
-        "What we collect: your name, mobile number, email address, delivery address and order history. We collect this only to create your account, deliver your orders and contact you about them.",
+        "What we collect: your name, mobile number, email address, delivery address and order history. We use this to create your account, deliver your orders and contact you about them. A profile photo is optional.",
+        "Try-on photos: if you use try-on with your own photo, we store that photo and the finished picture privately, in your account. Only you can see them on our site, and we never use them in advertising. They stay until you delete them, which you can do at any time from try-on or your account page.",
+        "Who makes the try-on picture: when you press the create button, we send your photo and the clothes you picked to our AI partner, AnyAIGC, and the AI services it uses. They may process them outside Nepal and under their own terms. Deleting a photo from our site does not recall a copy already sent to them. If you prefer not to send a photo, use one of our shop models instead.",
         "Payments: online payments are handled by eSewa. We never see or store your eSewa password, MPIN or card details. We only receive a confirmation that a payment succeeded.",
         "Sharing: we share your name, phone number and address with delivery partners only so they can deliver your order. We do not sell your personal information.",
         "Storage and security: your data is stored with our hosting provider (Supabase) and protected with access controls. You can ask us to correct or delete your account data at any time.",
@@ -24,11 +26,13 @@ function pages(): Record<string, Page> {
     terms: {
       title: "Terms of service",
       body: [
-        `By placing an order with ${site.name} you agree to these terms.`,
+        `By placing an order or using try-on with ${site.name} you agree to these terms.`,
         "Prices are in Nepalese Rupees (NPR). We may change prices or stock at any time; the price shown when you place your order is the price you pay.",
         "Orders: an order is confirmed when we accept it. We may cancel an order if an item is unavailable or the details look incorrect; any online payment will be refunded.",
         "Delivery: we deliver across Nepal. Delivery times are estimates. Please provide a correct address and a phone number that can be reached.",
         "Cash on delivery: please keep the exact amount ready. Repeated refusal of delivery may lead to cash-on-delivery being disabled for your account.",
+        "Try-on: use only photos of yourself, or of an adult who has agreed to it. Everyone in the photo must be 18 or older. Do not upload nude, offensive or unlawful photos. We may limit or stop try-on for anyone who misuses it.",
+        "Try-on pictures are made by AI and are only a preview. The real fit, size, colour and details can differ, so please check the product photos and size before you order.",
         "[Add your PAN / VAT details and registered business address here.]",
         `Contact: ${contact}.`,
       ],

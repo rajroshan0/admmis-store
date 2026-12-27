@@ -62,7 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [lang, user] = await Promise.all([getLang(), loadHeaderUser()]);
 
   return (
-    <html lang={lang}>
+    // Browser extensions (translators and so on) add their own attributes to <html> before React starts.
+    <html lang={lang} suppressHydrationWarning>
       <body>
         <LangProvider lang={lang}>
           <CartProvider>

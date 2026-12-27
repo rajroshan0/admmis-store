@@ -27,8 +27,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export default async function ProductPage({ params }: { params: Params }) {
-  const { slug } = await params;
+export default async function ProductPage({ params, searchParams }: {
+  params: Params;
+  searchParams: Promise<{ color?: string | string[] }>;
+}) {
+  const [{ slug }, { color }] = await Promise.all([params, searchParams]);
+  const wanted = typeof color === "string" ? color : undefined;
   const { lang, t } = await getT();
   const product = await getProductBySlug(slug);
   if (!product) notFound();
@@ -114,7 +118,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             )}
           </p>
 
-          <AddToCart product={product} />
+          <AddToCart key={`${product.id}-${wanted}`} product={product} wantedColor={wanted} />
 
           {description && (
             <section className="mt-8 border-t border-line pt-6">

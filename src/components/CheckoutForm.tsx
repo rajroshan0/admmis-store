@@ -15,7 +15,7 @@ import type { PaymentMethod, StoreSettings } from "@/shared/types";
 
 interface Props {
   settings: StoreSettings;
-  defaults: { name: string; phone: string };
+  defaults: { name: string; phone: string; address: string; city: string; district: string };
 }
 
 export default function CheckoutForm({ settings, defaults }: Props) {
@@ -30,9 +30,9 @@ export default function CheckoutForm({ settings, defaults }: Props) {
 
   const [name, setName] = useState(defaults.name);
   const [phone, setPhone] = useState(defaults.phone);
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
+  const [address, setAddress] = useState(defaults.address);
+  const [city, setCity] = useState(defaults.city);
+  const [district, setDistrict] = useState(defaults.district);
   const [notes, setNotes] = useState("");
   const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? "cod");
   const [error, setError] = useState<string | null>(null);

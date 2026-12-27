@@ -10,12 +10,14 @@ import type { Order } from "@/shared/types";
 export const metadata: Metadata = { title: "My orders" };
 
 export default async function OrdersPage() {
-  await requireUser("/orders");
+  const user = await requireUser("/orders");
   const { lang, t } = await getT();
   const supabase = await createClient();
   const { data } = await supabase
     .from("orders")
     .select("id, order_number, status, payment_method, payment_status, total, created_at, order_items(id, name, quantity)")
+    // Admins may read every order; this page is only for your own.
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false });
   const orders = (data ?? []) as unknown as Order[];
 
