@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { shop } from "@/lib/shop";
 import { site } from "@/lib/site";
 
 // ⚠️ TEMPLATE TEXT. Have a lawyer in Nepal review and adapt these before you launch.
@@ -35,7 +36,8 @@ function pages(): Record<string, Page> {
         "Reviews: only customers whose order was delivered can review a product, and one review per product. Be honest and respectful. Add only photos and videos you made, and only show people who agreed to it. We look at reviews before showing them. We show critical reviews too, and leave out only what is fake, offensive, unlawful or about something else.",
         "Try-on: use only photos of yourself, or of an adult who has agreed to it. Everyone in the photo must be 18 or older. Do not upload nude, offensive or unlawful photos. We may limit or stop try-on for anyone who misuses it.",
         "Try-on pictures are made by AI and are only a preview. The real fit, size, colour and details can differ, so please check the product photos and size before you order.",
-        "[Add your PAN / VAT details and registered business address here.]",
+        `Our shop: ${shop.en.address}. Open ${shop.en.hours}.`,
+        "[Add your PAN / VAT number here.]",
         `Contact: ${contact}.`,
       ],
     },

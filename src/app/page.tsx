@@ -3,6 +3,7 @@ import CategoryBrowse from "@/components/CategoryBrowse";
 import FestiveBanner from "@/components/FestiveBanner";
 import Marquee from "@/components/Marquee";
 import ProductCard from "@/components/ProductCard";
+import ShopLocation from "@/components/ShopLocation";
 import StudioHero from "@/components/StudioHero";
 import { CashIcon, PhoneIcon, SwapIcon, TruckIcon } from "@/components/Icons";
 import { getHomeData, getProductBySlug } from "@/lib/data";
@@ -153,6 +154,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           ))}
         </div>
       </section>
+
+      <ShopLocation lang={lang} />
     </>
   );
 }

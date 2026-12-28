@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { checkTransactionStatus, parseAmount, verifyCallback } from "@/lib/esewa";
+import { checkTransactionStatus, orderIdOf, parseAmount, verifyCallback } from "@/lib/esewa";
+import { markPaid } from "@/lib/payments";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +26,11 @@ export async function GET(request: NextRequest) {
 
   const transactionUuid = String(data.transaction_uuid ?? "");
   const admin = createAdminClient();
+  // Any attempt counts, not only the latest: the customer may have paid in an older tab.
   const { data: order } = await admin
     .from("orders")
-    .select("id, status, payment_status, total, esewa_transaction_uuid")
-    .eq("esewa_transaction_uuid", transactionUuid)
+    .select("id, payment_status, total")
+    .eq("id", orderIdOf(transactionUuid) ?? "00000000-0000-0000-0000-000000000000")
     .maybeSingle();
 
   if (!order) {
@@ -39,7 +41,9 @@ export async function GET(request: NextRequest) {
   const orderPath = `/orders/${order.id}`;
 
   if (order.payment_status === "paid") {
-    return redirectTo(`${orderPath}?paid=1`); // already recorded (page refresh / double callback)
+    // A page refresh, or a second payment for the same order. The second kind is noted, so it can be refunded.
+    if (data.status === "COMPLETE") await markPaid(admin, order.id, transactionUuid, data.transaction_code ?? null);
+    return redirectTo(`${orderPath}?paid=1`);
   }
 
   if (data.status !== "COMPLETE") {
@@ -63,21 +67,7 @@ export async function GET(request: NextRequest) {
     return redirectTo(`${orderPath}?payment=pending`);
   }
 
-  const update: Record<string, unknown> = {
-    payment_status: "paid",
-    esewa_ref_id: remote?.refId ?? data.transaction_code ?? null,
-    paid_at: new Date().toISOString(),
-  };
-  // A paid order that is still waiting moves forward. A cancelled one stays cancelled
-  // (and shows as "paid" in admin so you remember to refund it).
-  if (order.status === "pending") update.status = "confirmed";
-
-  const { error } = await admin
-    .from("orders")
-    .update(update)
-    .eq("id", order.id)
-    .neq("payment_status", "paid");
-
+  const error = await markPaid(admin, order.id, transactionUuid, remote?.refId ?? data.transaction_code ?? null);
   if (error) {
     console.error("Could not record eSewa payment", error.message);
     return redirectTo(`${orderPath}?payment=pending`);

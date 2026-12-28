@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { settleOrder } from "@/lib/payments";
 import { site } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { createClient } from "@/lib/supabase/server";
@@ -13,12 +14,59 @@ import type { createClient } from "@/lib/supabase/server";
  *        3) we verify that JSON's signature (+ ask eSewa's status API) before marking the order paid
  */
 
+/** eSewa's public test key, printed in their documentation. Anyone can sign a "paid" message with it. */
+const TEST_SECRET = "8gBm/:&EnhH.1/q";
+const TEST_CODE = "EPAYTEST";
+
+/** True on a developer's computer, where eSewa's test account is fine. */
+export function isLocalSite(): boolean {
+  if (process.env.RENDER) return false;
+  try {
+    return ["localhost", "127.0.0.1"].includes(new URL(site.url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isLiveEsewaUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value);
+    // The test servers are rc.esewa.com.np and rc-epay.esewa.com.np.
+    return protocol === "https:" && ["esewa.com.np", "epay.esewa.com.np"].includes(hostname);
+  } catch {
+    return false;
+  }
+}
+
+let warned = false;
+
+/**
+ * Whether eSewa can be offered. The public website refuses the test account, because a payment
+ * made with it is not real money. The customer then simply does not see eSewa.
+ */
+export function esewaReady(): boolean {
+  const secret = process.env.ESEWA_SECRET_KEY;
+  const ok =
+    !!secret &&
+    (isLocalSite() ||
+      (secret !== TEST_SECRET &&
+        !!process.env.ESEWA_PRODUCT_CODE &&
+        process.env.ESEWA_PRODUCT_CODE !== TEST_CODE &&
+        isLiveEsewaUrl(process.env.ESEWA_FORM_URL ?? "") &&
+        isLiveEsewaUrl(process.env.ESEWA_STATUS_URL ?? "")));
+  if (!ok && !warned) {
+    warned = true;
+    console.warn("eSewa is switched off: its live settings (ESEWA_…) are missing or still the test ones.");
+  }
+  return ok;
+}
+
 function config() {
   const secret = process.env.ESEWA_SECRET_KEY;
-  if (!secret) throw new Error("ESEWA_SECRET_KEY is not set (see .env.example).");
+  if (!secret || !esewaReady()) throw new Error("eSewa is not set up (see .env.example).");
   return {
     secret,
-    productCode: process.env.ESEWA_PRODUCT_CODE || "EPAYTEST",
+    productCode: process.env.ESEWA_PRODUCT_CODE || TEST_CODE,
     formUrl:
       process.env.ESEWA_FORM_URL || "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
     statusUrl:
@@ -50,8 +98,6 @@ export interface EsewaCallbackData {
 export function buildPaymentForm(params: {
   orderId: string;
   transactionUuid: string;
-  subtotal: number;
-  deliveryCharge: number;
   total: number;
 }): EsewaFormPayload {
   const cfg = config();
@@ -62,19 +108,27 @@ export function buildPaymentForm(params: {
   return {
     formUrl: cfg.formUrl,
     fields: {
-      amount: String(params.subtotal),
+      // eSewa refuses the payment unless its parts add up to the total. The total already has
+      // the promo code taken off and the delivery fee added, so it goes in as one amount.
+      amount: total,
       tax_amount: "0",
       total_amount: total,
       transaction_uuid: params.transactionUuid,
       product_code: cfg.productCode,
       product_service_charge: "0",
-      product_delivery_charge: String(params.deliveryCharge),
+      product_delivery_charge: "0",
       success_url: `${site.url}/api/payments/esewa/success`,
       failure_url: `${site.url}/api/payments/esewa/failure/${params.orderId}`,
       signed_field_names: signedFieldNames,
       signature: sign(message, cfg.secret),
     },
   };
+}
+
+/** The order a payment belongs to: every transaction id starts with its order's id. */
+export function orderIdOf(transactionUuid: string): string | null {
+  const id = transactionUuid.slice(0, 36);
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
 }
 
 /** Decode eSewa's ?data= payload and verify its signature. */
@@ -121,9 +175,9 @@ export async function checkTransactionStatus(params: {
   url.searchParams.set("transaction_uuid", params.transactionUuid);
   try {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { status?: string; ref_id?: string };
-    return { status: json.status ?? "UNKNOWN", refId: json.ref_id };
+    const json = (await res.json()) as { status?: unknown; ref_id?: string | null };
+    // Only a clear answer counts; an error page or "service unavailable" is no answer.
+    return typeof json.status === "string" ? { status: json.status, refId: json.ref_id ?? undefined } : null;
   } catch {
     return null;
   }
@@ -140,19 +194,30 @@ export async function prepareEsewaPayment(
   // RLS guarantees the user can only read their own orders.
   const { data: order } = await userClient
     .from("orders")
-    .select("id, status, payment_method, payment_status, subtotal, shipping_fee, total")
+    .select("id, status, payment_method, payment_status, total, esewa_transaction_uuid")
     .eq("id", orderId)
     .maybeSingle();
 
   if (!order) return { ok: false, error: "not_found" };
+  if (!esewaReady()) return { ok: false, error: "method_disabled" };
   if (order.payment_method !== "esewa") return { ok: false, error: "wrong_method" };
   if (order.status === "cancelled") return { ok: false, error: "cancelled" };
   if (order.payment_status === "paid" || order.payment_status === "refunded") {
     return { ok: false, error: "already_paid" };
   }
 
-  const transactionUuid = `${order.id}-${Date.now().toString(36)}`;
   const admin = createAdminClient();
+  // They may have paid already, in another tab or without coming back to the shop.
+  if (order.esewa_transaction_uuid && (await settleOrder(admin, order)).result === "paid") {
+    return { ok: false, error: "already_paid" };
+  }
+
+  const transactionUuid = `${order.id}-${Date.now().toString(36)}`;
+  const { error: attemptError } = await admin
+    .from("payment_attempts")
+    .insert({ transaction_uuid: transactionUuid, order_id: order.id });
+  // Payment still works without migration 008; only the older attempts are then not remembered.
+  if (attemptError) console.error("Could not remember the payment attempt", attemptError.message);
   const { error } = await admin
     .from("orders")
     .update({ esewa_transaction_uuid: transactionUuid })
@@ -164,8 +229,6 @@ export async function prepareEsewaPayment(
     payload: buildPaymentForm({
       orderId: order.id,
       transactionUuid,
-      subtotal: order.subtotal,
-      deliveryCharge: order.shipping_fee,
       total: order.total,
     }),
   };

@@ -4,6 +4,7 @@ import AdminOrderControls from "@/components/AdminOrderControls";
 import Notes, { type Note } from "@/components/admin/Notes";
 import Tracking from "@/components/admin/Tracking";
 import { getTeam } from "@/lib/admin";
+import { settleQuietly } from "@/lib/payments";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order } from "@/shared/types";
@@ -12,14 +13,20 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
+  const load = () => supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
+  let { data } = await load();
   if (!data) notFound();
+  if (data.payment_method === "esewa" && ["unpaid", "failed"].includes(data.payment_status) && (await settleQuietly(data))) {
+    data = (await load()).data ?? data;
+  }
   const o = data as unknown as Order;
-  const [{ data: tracking }, { data: notes }, team] = await Promise.all([
+  const [{ data: tracking }, { data: notes }, team, { data: payments }] = await Promise.all([
     supabase.from("order_tracking").select("courier, tracking_code").eq("order_id", id).maybeSingle(),
     supabase.from("admin_notes").select("id, body, author, created_at").eq("order_id", id).order("created_at"),
     getTeam(supabase),
+    supabase.from("payment_attempts").select("paid_ref").eq("order_id", id).not("paid_ref", "is", null),
   ]);
+  const paidTwice = (payments ?? []).length > 1;
   const needsRefund = o.status === "cancelled" && o.payment_status === "paid";
 
   return (
@@ -35,6 +42,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       {needsRefund && (
         <p className="rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">
           This order is cancelled but was paid via eSewa. Refund it from your eSewa merchant portal, then set payment to <b>refunded</b>.
+        </p>
+      )}
+
+      {paidTwice && (
+        <p className="rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">
+          The customer paid for this order more than once (eSewa refs: {(payments ?? []).map((p) => p.paid_ref).join(", ")}). Refund the extra payment from your eSewa merchant portal.
         </p>
       )}
 

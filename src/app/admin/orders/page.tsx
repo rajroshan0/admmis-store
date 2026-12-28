@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { after } from "next/server";
 import PageTitle from "@/components/admin/PageTitle";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order, OrderStatus } from "@/shared/types";
+import { releaseUnpaidOrders } from "@/lib/payments";
 
 const STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
 
 export default async function AdminOrders({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const { supabase } = await requireAdmin();
+  after(releaseUnpaidOrders);
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as OrderStatus) ? (sp.status as OrderStatus) : null;
   const q = (sp.q ?? "").replace(/[^\p{L}\p{M}\p{N} +-]/gu, " ").trim().slice(0, 60);

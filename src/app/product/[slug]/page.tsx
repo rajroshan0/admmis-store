@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import AddToCart from "@/components/AddToCart";
 import FavouriteButton from "@/components/FavouriteButton";
 import ProductCard from "@/components/ProductCard";
@@ -13,6 +14,7 @@ import { getProductBySlug, getProducts } from "@/lib/data";
 import { getT } from "@/lib/lang";
 import { absoluteUrl } from "@/lib/site";
 import { discountPercent, formatNPR, pickLang, productDescription, productName } from "@/shared/format";
+import { releaseUnpaidOrders } from "@/lib/payments";
 
 type Params = Promise<{ slug: string }>;
 
@@ -36,6 +38,7 @@ export default async function ProductPage({ params, searchParams }: {
   params: Params;
   searchParams: Promise<{ color?: string | string[] }>;
 }) {
+  after(releaseUnpaidOrders);
   const [{ slug }, { color }] = await Promise.all([params, searchParams]);
   const wanted = typeof color === "string" ? color : undefined;
   const { lang, t } = await getT();

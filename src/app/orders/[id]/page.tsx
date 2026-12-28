@@ -6,7 +6,9 @@ import { formatDate, orderStage, PaymentBadge, StatusBadge, Timeline } from "@/c
 import ProductImage from "@/components/ProductImage";
 import { requireUser } from "@/lib/auth";
 import { reviewsCopy } from "@/lib/reviewsCopy";
+import { esewaReady } from "@/lib/esewa";
 import { getT } from "@/lib/lang";
+import { settleQuietly } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 import { formatNPR } from "@/shared/format";
 import type { Order, OrderItem } from "@/shared/types";
@@ -27,13 +29,19 @@ export default async function OrderPage({
 
   const { lang, t } = await getT();
   const supabase = await createClient();
-  const { data } = await supabase.from("orders").select("*, order_items(*, products(slug))").eq("id", id).maybeSingle();
+  const load = () => supabase.from("orders").select("*, order_items(*, products(slug))").eq("id", id).maybeSingle();
+  let { data } = await load();
   if (!data) notFound();
+  // They may have paid but closed the page before coming back.
+  if (data.payment_method === "esewa" && ["unpaid", "failed"].includes(data.payment_status) && (await settleQuietly(data))) {
+    data = (await load()).data ?? data;
+  }
   const order = data as unknown as Order;
   const { data: tracking } = await supabase.from("order_tracking").select("courier, tracking_code").eq("order_id", id).maybeSingle();
 
   const canPay =
     order.payment_method === "esewa" &&
+    esewaReady() &&
     order.status !== "cancelled" &&
     (order.payment_status === "unpaid" || order.payment_status === "failed");
   const canCancel = order.status === "pending" && order.payment_status !== "paid";

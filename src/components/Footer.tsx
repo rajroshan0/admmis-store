@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import { shop, shopUrl } from "@/lib/shop";
 import { site } from "@/lib/site";
 import { translate } from "@/shared/i18n";
 import type { Lang } from "@/shared/types";
@@ -30,17 +31,18 @@ export default function Footer({ lang }: { lang: Lang }) {
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-mute">{t("footer.contact")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-ink-soft">
             {site.supportPhone && (
-              <li><a href={`tel:${site.supportPhone}`} className="hover:text-brand">{site.supportPhone}</a></li>
+              <li><a href={`tel:${site.supportPhone}`} className="hover:text-brand">{site.supportPhone === shop.phone ? shop.phoneShown : site.supportPhone}</a></li>
             )}
             {site.supportEmail && (
               <li><a href={`mailto:${site.supportEmail}`} className="hover:text-brand">{site.supportEmail}</a></li>
             )}
-            <li>{site.city}</li>
+            <li><a href={shopUrl} target="_blank" rel="noreferrer" className="hover:text-brand">{shop[lang].address}</a></li>
+            <li>{shop[lang].hours}</li>
           </ul>
         </div>
       </div>
       <div className="border-t border-line py-4 text-center text-xs text-ink-mute">
-        © {new Date().getFullYear()} {site.name} ({brandOf.charAt(0).toLowerCase() + brandOf.slice(1)}). {t("footer.rights")}
+        © {new Date().getFullYear()} {site.name} ({lang === "en" ? brandOf.charAt(0).toLowerCase() + brandOf.slice(1) : brandOf}). {t("footer.rights")}
       </div>
     </footer>
   );

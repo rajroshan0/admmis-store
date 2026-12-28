@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import CartAddress from "@/components/CartAddress";
 import CartView from "@/components/CartView";
 import { isOpen } from "@/components/OrderBits";
@@ -13,6 +14,7 @@ import { reviewsCopy } from "@/lib/reviewsCopy";
 import { getFavourites } from "@/lib/reviewsServer";
 import { createClient } from "@/lib/supabase/server";
 import type { Order } from "@/shared/types";
+import { releaseUnpaidOrders } from "@/lib/payments";
 
 export const metadata: Metadata = { title: "Cart" };
 
@@ -28,6 +30,7 @@ async function getOrders(userId: string): Promise<Order[]> {
 
 /** The cart, the customer's orders, and products to carry on with. */
 export default async function CartPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
+  after(releaseUnpaidOrders);
   const [{ t, lang }, { payment }, settings, user, newest] = await Promise.all([
     getT(), searchParams, getSettings(), getSessionUser(), getProducts({ sort: "new", limit: 40 }),
   ]);

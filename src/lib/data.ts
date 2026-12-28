@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { createClient as createPublicClient, type SupabaseClient } from "@supabase/supabase-js";
+import { esewaReady } from "@/lib/esewa";
 import { createClient } from "@/lib/supabase/server";
 import type { Category, Product, StoreSettings } from "@/shared/types";
 
@@ -21,7 +22,8 @@ export async function getSettings(client?: SupabaseClient): Promise<StoreSetting
     .select("shipping_fee, free_shipping_over, cod_enabled, esewa_enabled")
     .eq("id", 1)
     .maybeSingle();
-  return data ?? DEFAULT_SETTINGS;
+  const settings = data ?? DEFAULT_SETTINGS;
+  return { ...settings, esewa_enabled: settings.esewa_enabled && esewaReady() };
 }
 
 export async function getCategories(client?: SupabaseClient): Promise<Category[]> {

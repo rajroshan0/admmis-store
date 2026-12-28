@@ -72,7 +72,7 @@ After paying you land on your order page marked **Paid**.
    | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from Supabase |
    | `SUPABASE_SERVICE_ROLE_KEY` | from Supabase — keep secret |
    | `ESEWA_PRODUCT_CODE`, `ESEWA_SECRET_KEY`, `ESEWA_FORM_URL`, `ESEWA_STATUS_URL` | test values first, **live values at launch** (section 3) |
-   | `NEXT_PUBLIC_STORE_NAME`, `NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_STORE_CITY` | optional — shown in the footer and legal pages |
+   | `NEXT_PUBLIC_STORE_NAME`, `NEXT_PUBLIC_SUPPORT_PHONE`, `NEXT_PUBLIC_SUPPORT_EMAIL` | optional — shown in the footer and legal pages. The shop's address, hours and map pin are in `src/lib/shop.ts` |
 
 4. Click **Deploy**.
 5. In Supabase → *Authentication → URL Configuration* set **Site URL** to your address and add `https://YOUR-ADDRESS/auth/callback` under **Redirect URLs** (otherwise confirmation and reset-password emails won't work).
@@ -97,6 +97,7 @@ The test credentials only move pretend money. For real payments:
    Redeploy.
 3. Ask eSewa whether your live **success/failure URLs** must be registered:
    `https://YOUR-ADDRESS/api/payments/esewa/success` and `https://YOUR-ADDRESS/api/payments/esewa/failure/<order-id>`.
+   The public website hides eSewa until all four are live values: with the test ones, a "payment" is not real money.
 4. Make one real small order yourself and confirm it shows **Paid** in `/admin/orders`.
 
 > The secret key must stay private. Never put it in a `NEXT_PUBLIC_` variable or commit it to Git.
@@ -107,6 +108,7 @@ The test credentials only move pretend money. For real payments:
 
 - **Orders** — new orders arrive as *pending*. Call/confirm the customer (important for cash on delivery), then move the order through *confirmed → processing → shipped → delivered*. For COD, set **payment = paid** once the courier hands you the cash.
 - **Cancelling** an order puts its items back in stock automatically. A cancelled order cannot be re-opened.
+- **Unpaid eSewa orders** are cancelled one hour after the last payment attempt, and their stock goes back on sale. The site asks eSewa first, so a customer who paid but closed the page is marked *paid* instead. This needs `supabase/migrations/008_payment_attempts.sql`, and runs when someone visits the shop.
 - **eSewa refunds** are done in your eSewa merchant portal; afterwards set the order's payment to *refunded*. The dashboard warns you about cancelled-but-paid orders.
 - **Products** — add photos (resized automatically), a price, an optional "old price" to show a discount, and one row per size/colour with its stock. Untick *Visible in shop* to hide a product without deleting it.
 - **Delivery fee / free-delivery threshold / turning COD or eSewa off** live in one table. Edit them in Supabase → *Table Editor → store_settings* (default: Rs. 150, free over Rs. 5,000).

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { prepareEsewaPayment } from "@/lib/esewa";
+import { esewaReady, prepareEsewaPayment } from "@/lib/esewa";
 import { isValidNepalMobile } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +60,10 @@ export async function POST(request: Request) {
 
   if (!isValidNepalMobile(shipping.phone)) {
     return NextResponse.json({ error: "invalid_phone" }, { status: 400 });
+  }
+
+  if (paymentMethod === "esewa" && !esewaReady()) {
+    return NextResponse.json({ error: "method_disabled" }, { status: 400 });
   }
 
   const supabase = await createClient();

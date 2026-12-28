@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { getCategories, getProducts, type ProductSort } from "@/lib/data";
@@ -6,6 +7,7 @@ import { soldOutLast } from "@/lib/card";
 import { getT } from "@/lib/lang";
 import { isTryOnShown } from "@/lib/personalTryonServer";
 import { pickLang } from "@/shared/format";
+import { releaseUnpaidOrders } from "@/lib/payments";
 
 export const metadata: Metadata = { title: "Shop" };
 
@@ -14,6 +16,7 @@ type SP = Promise<{ q?: string; category?: string; sort?: string }>;
 const SORTS: ProductSort[] = ["new", "price_asc", "price_desc"];
 
 export default async function ShopPage({ searchParams }: { searchParams: SP }) {
+  after(releaseUnpaidOrders);
   const sp = await searchParams;
   const { lang, t } = await getT();
 

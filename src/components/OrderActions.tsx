@@ -29,7 +29,11 @@ export default function OrderActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),
       });
-      const json = (await res.json()) as { esewa?: { formUrl: string; fields: Record<string, string> } };
+      const json = (await res.json()) as { error?: string; esewa?: { formUrl: string; fields: Record<string, string> } };
+      if (json.error === "already_paid" || json.error === "cancelled") {
+        setBusy(null);
+        return router.refresh();
+      }
       if (!res.ok || !json.esewa) throw new Error("initiate");
       postForm(json.esewa.formUrl, json.esewa.fields);
     } catch {

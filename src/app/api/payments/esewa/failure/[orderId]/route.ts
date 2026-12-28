@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { settleQuietly } from "@/lib/payments";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -16,13 +17,14 @@ export async function GET(_request: Request, ctx: { params: Promise<{ orderId: s
   const supabase = await createClient();
   const { data: order } = await supabase
     .from("orders")
-    .select("id, payment_status")
+    .select("id, payment_status, total, esewa_transaction_uuid")
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return redirect("/orders");
 
   if (order.payment_status === "unpaid") {
-    await createAdminClient().from("orders").update({ payment_status: "failed" }).eq("id", order.id);
+    if (await settleQuietly(order)) return redirect(`/orders/${order.id}?paid=1`);
+    await createAdminClient().from("orders").update({ payment_status: "failed" }).eq("id", order.id).eq("payment_status", "unpaid");
   }
   return redirect(`/orders/${order.id}?payment=failed`);
 }
