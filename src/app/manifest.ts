@@ -21,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: "Shop", url: "/shop" },
       { name: "My cart", url: "/cart" },
-      { name: "My orders", url: "/orders" },
+      { name: "My orders", url: "/cart#orders" },
     ],
   };
 }

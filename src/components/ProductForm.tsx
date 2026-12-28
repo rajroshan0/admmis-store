@@ -2,74 +2,89 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import PhotoPlaces, { type Photos } from "@/components/admin/PhotoPlaces";
+import VariantPicker from "@/components/admin/VariantPicker";
+import { saveError, variantName } from "@/lib/adminShared";
+import { colorsIn, type VariantRow } from "@/lib/productOptions";
 import { createClient } from "@/lib/supabase/client";
-import { resizeImage } from "@/lib/resizeImage";
 import { slugify } from "@/shared/format";
 import type { Category, Product } from "@/shared/types";
 
-interface VariantRow {
-  id?: string;
-  size: string;
-  color: string;
-  stock: string;
+const TICK = "h-5 w-5 shrink-0 accent-[#d42a5b]";
+
+/** A Nepali field with a tick box that copies the English text. */
+function NepaliField({ id, label, english, value, onChange, same, onSame, long }: {
+  id: string; label: string; english: string; value: string; onChange: (v: string) => void; same: boolean; onSame: (v: boolean) => void; long?: boolean;
+}) {
+  const field = { id, className: `input ${long ? "min-h-[110px]" : ""} ${same ? "!bg-sand/60 text-ink-soft" : ""}`, value: same ? english : value, readOnly: same };
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      {long ? <textarea {...field} onChange={(e) => onChange(e.target.value)} /> : <input {...field} onChange={(e) => onChange(e.target.value)} />}
+      <label className="flex min-h-[44px] items-center gap-2.5 text-sm">
+        <input type="checkbox" className={TICK} checked={same} onChange={(e) => onSame(e.target.checked)} /> Same as English
+      </label>
+    </div>
+  );
 }
 
-export default function ProductForm({ categories, product }: { categories: Category[]; product?: Product }) {
+const isSame = (en: string | null | undefined, ne: string | null | undefined) => !ne?.trim() || ne.trim() === en?.trim();
+
+export default function ProductForm({ categories, product, cost = null, used, aiReady }: {
+  categories: Category[];
+  product?: Product;
+  cost?: number | null;
+  /** Sizes and colours of the other products, most used first. */
+  used: { sizes: string[]; colors: string[] };
+  aiReady: boolean;
+}) {
   const router = useRouter();
   const isEdit = !!product;
 
   const [nameEn, setNameEn] = useState(product?.name_en ?? "");
   const [nameNe, setNameNe] = useState(product?.name_ne ?? "");
+  const [sameName, setSameName] = useState(isSame(product?.name_en, product?.name_ne));
   const [descEn, setDescEn] = useState(product?.description_en ?? "");
   const [descNe, setDescNe] = useState(product?.description_ne ?? "");
+  const [sameDesc, setSameDesc] = useState(isSame(product?.description_en, product?.description_ne));
   const [price, setPrice] = useState(product ? String(product.price) : "");
   const [compareAt, setCompareAt] = useState(product?.compare_at_price ? String(product.compare_at_price) : "");
+  const [costPrice, setCostPrice] = useState(cost === null ? "" : String(cost));
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
   const [isActive, setIsActive] = useState(product?.is_active ?? true);
   const [isFeatured, setIsFeatured] = useState(product?.is_featured ?? false);
-  const [images, setImages] = useState<string[]>(product?.images ?? []);
+  const [photos, setPhotos] = useState<Photos>({ images: product?.images ?? [], worn: product?.studio_worn ?? null, rail: product?.studio_rail ?? null });
   const [variants, setVariants] = useState<VariantRow[]>(
     (product?.product_variants ?? []).map((v) => ({ id: v.id, size: v.size ?? "", color: v.color ?? "", stock: String(v.stock) })),
   );
-  const [removedVariantIds, setRemovedVariantIds] = useState<string[]>([]);
+  // What the database holds now. Kept up to date while saving, so pressing Save again after a problem never adds anything twice.
+  const saved = useRef(new Map((product?.product_variants ?? []).map((v) => [v.id, { size: v.size, color: v.color, stock: v.stock }])));
+  const [productId, setProductId] = useState<string | null>(product?.id ?? null);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [photosBusy, setPhotosBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function onFiles(files: FileList | null) {
-    if (!files?.length) return;
+  const category = categories.find((c) => c.id === categoryId)?.slug ?? null;
+  const onPhotosBusy = useCallback((now: boolean) => setPhotosBusy(now), []);
+  const newSlug = () => `${slugify(nameEn) || "product"}-${Math.random().toString(36).slice(2, 6)}`;
+
+  /** AI photos belong to a product, so a new one is saved first, hidden from customers. */
+  async function saveHidden() {
     setError(null);
-    setUploading(true);
-    try {
-      const supabase = createClient();
-      const added: string[] = [];
-      for (const file of Array.from(files)) {
-        if (!file.type.startsWith("image/")) continue;
-        const { blob, ext } = await resizeImage(file, 1200, 0.8);
-        const path = `${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("product-images")
-          .upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
-        if (upErr) throw new Error(upErr.message);
-        added.push(supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl);
-      }
-      setImages((prev) => [...prev, ...added]);
-    } catch (e) {
-      setError(`Image upload failed: ${e instanceof Error ? e.message : "unknown error"}`);
-    } finally {
-      setUploading(false);
+    if (!nameEn.trim()) {
+      setError("Write the English name first, then make the AI photo.");
+      return null;
     }
-  }
-
-  function updateVariant(i: number, patch: Partial<VariantRow>) {
-    setVariants((rows) => rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
-  }
-
-  function removeVariant(i: number) {
-    const row = variants[i];
-    if (row.id) setRemovedVariantIds((ids) => [...ids, row.id!]);
-    setVariants((rows) => rows.filter((_, idx) => idx !== i));
+    const { data, error: err } = await createClient().from("products")
+      .insert({ slug: newSlug(), name_en: nameEn.trim(), price: /^\d{1,8}$/.test(price.trim()) ? Number(price) : 0, category_id: categoryId || null, images: photos.images, is_active: false })
+      .select("id").single();
+    if (err) {
+      setError(saveError(err));
+      return null;
+    }
+    setProductId(data.id);
+    return data.id as string;
   }
 
   async function onSubmit(e: FormEvent) {
@@ -77,64 +92,88 @@ export default function ProductForm({ categories, product }: { categories: Categ
     setError(null);
 
     const priceNum = Number(price);
-    const compareNum = compareAt ? Number(compareAt) : null;
+    const compareNum = compareAt.trim() ? Number(compareAt) : null;
     if (!nameEn.trim()) return setError("English name is required.");
-    if (!Number.isInteger(priceNum) || priceNum < 0) return setError("Price must be a whole number of rupees.");
-    if (compareNum !== null && (!Number.isInteger(compareNum) || compareNum < 0)) return setError("Compare-at price must be a whole number.");
-    if (variants.some((v) => !/^\d+$/.test(v.stock.trim()))) return setError("Stock must be a whole number (0 or more) on every variant row.");
-    const keys = variants.map((v) => `${v.size.trim().toLowerCase()}|${v.color.trim().toLowerCase()}`);
-    if (new Set(keys).size !== keys.length) return setError("Two variants have the same size and colour.");
+    if (!price.trim() || !Number.isInteger(priceNum) || priceNum < 0) return setError("Price must be a whole number of rupees.");
+    if (compareNum !== null && (!Number.isInteger(compareNum) || compareNum < 0)) return setError("Old price must be a whole number.");
+    if (costPrice.trim() && !/^\d{1,8}$/.test(costPrice.trim())) return setError("Cost price must be a whole number of rupees.");
+    const wrong = variants.find((v) => !/^\d{1,6}$/.test(v.stock.trim()));
+    if (wrong) return setError(`How many pieces of ${variantName(wrong)}? Tap a number, or type 0 if there are none.`);
 
     setBusy(true);
     const supabase = createClient();
     try {
       const row = {
         name_en: nameEn.trim(),
-        name_ne: nameNe.trim() || null,
+        name_ne: (sameName ? nameEn : nameNe).trim() || null,
         description_en: descEn.trim() || null,
-        description_ne: descNe.trim() || null,
+        description_ne: (sameDesc ? descEn : descNe).trim() || null,
         price: priceNum,
         compare_at_price: compareNum,
         category_id: categoryId || null,
-        images,
+        images: photos.images,
         is_active: isActive,
         is_featured: isFeatured,
+        // Left out when unchanged, so the form also works before 006_admin_area.sql has been run.
+        ...(photos.worn !== (product?.studio_worn ?? null) && { studio_worn: photos.worn }),
+        ...(photos.rail !== (product?.studio_rail ?? null) && { studio_rail: photos.rail }),
       };
 
-      let productId = product?.id;
-      if (isEdit && productId) {
-        const { error: err } = await supabase.from("products").update(row).eq("id", productId);
+      let id = productId;
+      if (id) {
+        const { error: err } = await supabase.from("products").update(row).eq("id", id);
         if (err) throw err;
       } else {
-        const base = slugify(nameEn) || "product";
-        const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
-        const { data, error: err } = await supabase.from("products").insert({ ...row, slug }).select("id").single();
+        const { data, error: err } = await supabase.from("products").insert({ ...row, slug: newSlug() }).select("id").single();
         if (err) throw err;
-        productId = data.id;
+        id = data.id as string;
+        setProductId(id);
       }
 
-      if (removedVariantIds.length > 0) {
-        const { error: err } = await supabase.from("product_variants").delete().in("id", removedVariantIds);
+      const removed = [...saved.current.keys()].filter((key) => !variants.some((v) => v.id === key));
+      if (removed.length > 0) {
+        const { error: err } = await supabase.from("product_variants").delete().in("id", removed);
+        if (err) throw err;
+        removed.forEach((key) => saved.current.delete(key));
+      }
+      const stale: string[] = [];
+      const rows = [...variants];
+      for (const [i, v] of rows.entries()) {
+        const values = { size: v.size.trim() || null, color: v.color.trim() || null, stock: Number(v.stock) };
+        const before = v.id ? saved.current.get(v.id) : undefined;
+        if (!v.id || !before) {
+          const { data, error: err } = await supabase.from("product_variants").insert({ product_id: id, ...values }).select("id").single();
+          if (err) throw err;
+          rows[i] = { ...v, id: data.id };
+          saved.current.set(data.id, values);
+          setVariants([...rows]);
+          continue;
+        }
+        if (before.size === values.size && before.color === values.color && before.stock === values.stock) continue;
+        // Saves only if nobody bought one in the meantime, so a sale is never undone.
+        const { data: changed, error: err } = await supabase
+          .from("product_variants").update(values).eq("id", v.id).eq("stock", before.stock).select("id");
+        if (err) throw err;
+        if (changed.length === 0) stale.push(variantName(before));
+        else saved.current.set(v.id, values);
+      }
+
+      if (costPrice.trim() !== (cost === null ? "" : String(cost))) {
+        const costs = supabase.from("product_costs");
+        const { error: err } = costPrice.trim()
+          ? await costs.upsert({ product_id: id, cost: Number(costPrice), updated_at: new Date().toISOString() })
+          : await costs.delete().eq("product_id", id);
         if (err) throw err;
       }
-      for (const v of variants) {
-        const payload = {
-          product_id: productId!,
-          size: v.size.trim() || null,
-          color: v.color.trim() || null,
-          stock: Number(v.stock),
-        };
-        const { error: err } = v.id
-          ? await supabase.from("product_variants").update(payload).eq("id", v.id)
-          : await supabase.from("product_variants").insert(payload);
-        if (err) throw err;
+      if (stale.length > 0) {
+        setBusy(false);
+        return setError(`The stock of ${stale.join(", ")} changed while you were editing, probably because of an order. Everything else was saved. Reload the page to see the new number.`);
       }
 
       router.push("/admin/products");
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : (err as { message?: string })?.message ?? "unknown error";
-      setError(`Could not save: ${msg}`);
+      setError(saveError(err as { code?: string; message?: string }));
       setBusy(false);
     }
   }
@@ -153,26 +192,28 @@ export default function ProductForm({ categories, product }: { categories: Categ
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-6" noValidate>
+    <form onSubmit={onSubmit} className="max-w-4xl space-y-6" noValidate>
       <section className="card space-y-4 p-5">
         <h2 className="text-lg font-semibold">Basics</h2>
+        <div role="group" aria-label="Category">
+          <p className="label">Category</p>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((c) => (
+              <button key={c.id} type="button" aria-pressed={c.id === categoryId} onClick={() => setCategoryId(c.id === categoryId ? "" : c.id)} className={`chip min-h-[44px] ${c.id === categoryId ? "chip-active" : ""}`}>{c.name_en}</button>
+            ))}
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="p-name-en">Name (English) *</label>
             <input id="p-name-en" className="input" value={nameEn} onChange={(e) => setNameEn(e.target.value)} required />
           </div>
-          <div>
-            <label className="label" htmlFor="p-name-ne">Name (Nepali)</label>
-            <input id="p-name-ne" className="input" value={nameNe} onChange={(e) => setNameNe(e.target.value)} />
-          </div>
+          <NepaliField id="p-name-ne" label="Name (Nepali)" english={nameEn} value={nameNe} onChange={setNameNe} same={sameName} onSame={(on) => { setSameName(on); if (!on) setNameNe(nameNe || nameEn); }} />
           <div>
             <label className="label" htmlFor="p-desc-en">Description (English)</label>
             <textarea id="p-desc-en" className="input min-h-[110px]" value={descEn} onChange={(e) => setDescEn(e.target.value)} />
           </div>
-          <div>
-            <label className="label" htmlFor="p-desc-ne">Description (Nepali)</label>
-            <textarea id="p-desc-ne" className="input min-h-[110px]" value={descNe} onChange={(e) => setDescNe(e.target.value)} />
-          </div>
+          <NepaliField long id="p-desc-ne" label="Description (Nepali)" english={descEn} value={descNe} onChange={setDescNe} same={sameDesc} onSame={(on) => { setSameDesc(on); if (!on) setDescNe(descNe || descEn); }} />
           <div>
             <label className="label" htmlFor="p-price">Price (NPR) *</label>
             <input id="p-price" className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required />
@@ -182,19 +223,16 @@ export default function ProductForm({ categories, product }: { categories: Categ
             <input id="p-compare" className="input" inputMode="numeric" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} />
           </div>
           <div>
-            <label className="label" htmlFor="p-cat">Category</label>
-            <select id="p-cat" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">— none —</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
-            </select>
+            <label className="label" htmlFor="p-cost">Cost price (NPR, what you pay; customers never see it)</label>
+            <input id="p-cost" className="input" inputMode="numeric" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} />
           </div>
-          <div className="flex flex-col justify-end gap-2.5 pb-1">
-            <label className="flex items-center gap-2.5 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-[#d42a5b]" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+          <div className="flex flex-col justify-end">
+            <label className="flex min-h-[44px] items-center gap-2.5 text-sm">
+              <input type="checkbox" className={TICK} checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
               Visible in shop
             </label>
-            <label className="flex items-center gap-2.5 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-[#d42a5b]" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
+            <label className="flex min-h-[44px] items-center gap-2.5 text-sm">
+              <input type="checkbox" className={TICK} checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
               Featured on home page
             </label>
           </div>
@@ -202,52 +240,25 @@ export default function ProductForm({ categories, product }: { categories: Categ
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-1 text-lg font-semibold">Photos</h2>
-        <p className="mb-4 text-sm text-ink-soft">The first photo is the main image. Photos are resized automatically.</p>
-        <div className="flex flex-wrap gap-3">
-          {images.map((src, i) => (
-            <div key={src} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-28 w-24 rounded-lg border border-line object-cover" />
-              {i === 0 && <span className="absolute left-1 top-1 rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-paper">Main</span>}
-              <div className="mt-1 flex justify-between text-xs">
-                {i > 0 ? (
-                  <button type="button" className="text-ink-soft hover:text-ink" onClick={() => setImages((a) => [src, ...a.filter((x) => x !== src)])}>Make main</button>
-                ) : <span />}
-                <button type="button" className="text-brand hover:underline" onClick={() => setImages((a) => a.filter((x) => x !== src))}>Remove</button>
-              </div>
-            </div>
-          ))}
-          <label className="flex h-28 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line text-center text-xs text-ink-soft hover:border-ink">
-            {uploading ? "Uploading…" : "+ Add photos"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={uploading} onChange={(e) => { void onFiles(e.target.files); e.target.value = ""; }} />
-          </label>
-        </div>
+        <h2 className="mb-1 text-lg font-semibold">Sizes, colours and pieces</h2>
+        <p className="mb-4 text-sm text-ink-soft">Tap what you have. Nothing needs typing.</p>
+        <VariantPicker rows={variants} onChange={setVariants} category={category} used={used} />
       </section>
 
-      <section className="card p-5">
-        <h2 className="mb-1 text-lg font-semibold">Sizes, colours &amp; stock</h2>
-        <p className="mb-4 text-sm text-ink-soft">One row per combination. Leave size or colour empty if it doesn’t apply (e.g. a shawl has no size). A product needs at least one row to be sold.</p>
-        <div className="space-y-2">
-          {variants.map((v, i) => (
-            <div key={v.id ?? `new-${i}`} className="grid grid-cols-[1fr_1fr_90px_auto] items-center gap-2">
-              <input className="input !min-h-[40px]" placeholder="Size (S, M, L…)" aria-label="Size" value={v.size} onChange={(e) => updateVariant(i, { size: e.target.value })} />
-              <input className="input !min-h-[40px]" placeholder="Colour" aria-label="Colour" value={v.color} onChange={(e) => updateVariant(i, { color: e.target.value })} />
-              <input className="input !min-h-[40px]" placeholder="Stock" aria-label="Stock" inputMode="numeric" value={v.stock} onChange={(e) => updateVariant(i, { stock: e.target.value })} />
-              <button type="button" className="px-2 text-sm text-brand hover:underline" onClick={() => removeVariant(i)}>Remove</button>
-            </div>
-          ))}
-        </div>
-        <button type="button" className="btn-ghost mt-3 !min-h-[40px]" onClick={() => setVariants((r) => [...r, { size: "", color: "", stock: "0" }])}>
-          + Add row
-        </button>
+      <section id="photos" className="card scroll-mt-24 p-5">
+        <h2 className="mb-4 text-lg font-semibold">Photos</h2>
+        <PhotoPlaces
+          photos={photos} onChange={setPhotos} category={category} colors={colorsIn(variants)}
+          productId={productId} needProduct={saveHidden} ready={aiReady} onBusy={onPhotosBusy}
+        />
       </section>
 
       {error && <p role="alert" className="rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">{error}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy || uploading} className="btn-primary">{busy ? "Saving…" : isEdit ? "Save changes" : "Create product"}</button>
+        <button type="submit" disabled={busy || photosBusy} className="btn-primary">{busy ? "Saving…" : isEdit ? "Save changes" : "Create product"}</button>
         <Link href="/admin/products" className="btn-ghost">Cancel</Link>
+        {!isEdit && productId && <p className="text-sm text-ink-soft">Kept as a hidden product until you press Create product.</p>}
         {isEdit && <button type="button" onClick={onDelete} disabled={busy} className="btn-danger ml-auto">Delete product</button>}
       </div>
     </form>

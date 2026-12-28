@@ -32,8 +32,13 @@ export interface Product {
   images: string[];
   is_active: boolean;
   is_featured: boolean;
+  /** Landing-page pictures made in the admin area. */
+  studio_worn?: string | null;
+  studio_rail?: string | null;
   created_at: string;
   product_variants?: Variant[];
+  /** Average stars and number of customer reviews. Missing when there are none. */
+  rating?: { average: number; count: number };
   categories?: Pick<Category, "id" | "slug" | "name_en" | "name_ne"> | null;
 }
 

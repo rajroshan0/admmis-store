@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PageTitle from "@/components/admin/PageTitle";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order, OrderStatus } from "@/shared/types";
@@ -9,7 +10,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
   const { supabase } = await requireAdmin();
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as OrderStatus) ? (sp.status as OrderStatus) : null;
-  const q = (sp.q ?? "").replace(/[^0-9]/g, "");
+  const q = (sp.q ?? "").replace(/[^\p{L}\p{M}\p{N} +-]/gu, " ").trim().slice(0, 60);
 
   let query = supabase
     .from("orders")
@@ -17,12 +18,15 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
     .order("created_at", { ascending: false })
     .limit(200);
   if (status) query = query.eq("status", status);
-  if (q) query = query.eq("order_number", Number(q));
+  // A short number is an order number; anything else is part of a name or phone number.
+  if (/^\d{1,7}$/.test(q)) query = query.eq("order_number", Number(q));
+  else if (q) query = query.or(`shipping_name.ilike.%${q}%,shipping_phone.ilike.%${q}%`);
   const { data } = await query;
   const orders = (data ?? []) as unknown as Order[];
 
   return (
     <div>
+      <PageTitle title="Orders" />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href="/admin/orders" className={`chip ${!status ? "chip-active" : ""}`}>All</Link>
         {STATUSES.map((s) => (
@@ -31,51 +35,32 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
           </Link>
         ))}
         <form className="ml-auto" action="/admin/orders">
-          <input name="q" defaultValue={q} placeholder="Order number" inputMode="numeric" className="input !min-h-[40px] w-40 rounded-full" />
+          <input name="q" defaultValue={q} placeholder="Number, name or phone" aria-label="Find an order" className="input !min-h-[40px] w-56 rounded-full" />
         </form>
       </div>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[780px] text-left text-sm">
-          <thead className="border-b border-line bg-sand/50 text-xs uppercase tracking-wider text-ink-mute">
-            <tr>
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Payment</th>
-              <th className="px-4 py-3 text-right">Total</th>
-              <th className="px-4 py-3"><span className="sr-only">Manage</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {orders.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-ink-soft">No orders found.</td>
-              </tr>
-            )}
-            {orders.map((o) => (
-              <tr key={o.id} className="hover:bg-sand/30">
-                <td className="px-4 py-3">
-                  <Link href={`/admin/orders/${o.id}`} className="font-semibold text-brand hover:underline">#{o.order_number}</Link>
-                  <div className="text-xs text-ink-mute">{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "medium", timeStyle: "short" })}</div>
-                </td>
-                <td className="px-4 py-3">
-                  {o.shipping_name}
-                  <div className="text-xs text-ink-mute">{o.shipping_phone} · {o.shipping_city}</div>
-                </td>
-                <td className="px-4 py-3 capitalize">{o.status}</td>
-                <td className="px-4 py-3">
-                  <span className="uppercase">{o.payment_method}</span> · {o.payment_status}
-                </td>
-                <td className="px-4 py-3 text-right font-medium">{formatNPR(o.total)}</td>
-                <td className="px-4 py-3 text-right">
-                  <Link href={`/admin/orders/${o.id}`} className="btn-ghost !min-h-[36px] !px-4 !py-1.5">Manage</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="card divide-y divide-line">
+        {orders.length === 0 && <li className="px-4 py-10 text-center text-ink-soft">No orders found.</li>}
+        {orders.map((o) => (
+          <li key={o.id}>
+            <Link href={`/admin/orders/${o.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-4 py-3 text-sm hover:bg-sand/40 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_6rem]">
+              <span className="min-w-0">
+                <span className="block text-base font-semibold">#{o.order_number}</span>
+                <span className="block text-ink-soft">{new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "medium", timeStyle: "short" })}</span>
+              </span>
+              <span className="order-3 min-w-0 md:order-none">
+                <span className="block truncate font-medium">{o.shipping_name}</span>
+                <span className="block truncate text-ink-soft">{o.shipping_phone}, {o.shipping_city}</span>
+              </span>
+              <span className="order-4 text-right md:order-none md:text-left">
+                <span className="block font-medium capitalize">{o.status}</span>
+                <span className="block text-ink-soft">{o.payment_method === "cod" ? "Cash" : "eSewa"}, {o.payment_status}</span>
+              </span>
+              <span className="text-right text-base font-semibold">{formatNPR(o.total)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

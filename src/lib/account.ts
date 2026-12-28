@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { getProducts, totalStock } from "@/lib/data";
-import type { OrderItem, OrderStatus, Product } from "@/shared/types";
+import type { OrderItem, OrderStatus, PaymentStatus, Product } from "@/shared/types";
 
 export const PROFILE_BUCKET = "profile-images";
 
@@ -46,6 +46,7 @@ export async function getAccount(userId: string): Promise<Account> {
 export interface Purchase extends OrderItem {
   orderNumber: number;
   status: OrderStatus;
+  payment_status: PaymentStatus;
   date: string;
   /** Null when the product is no longer sold. */
   product: { slug: string; images: string[]; category_id: string | null } | null;
@@ -56,7 +57,7 @@ export async function getPurchases(userId: string): Promise<Purchase[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("orders")
-    .select("order_number, status, created_at, order_items(*, products(slug, images, category_id))")
+    .select("order_number, status, payment_status, created_at, order_items(*, products(slug, images, category_id))")
     .eq("user_id", userId)
     .neq("status", "cancelled")
     .order("created_at", { ascending: false })
@@ -65,6 +66,7 @@ export async function getPurchases(userId: string): Promise<Purchase[]> {
   const orders = data as unknown as {
     order_number: number;
     status: OrderStatus;
+    payment_status: PaymentStatus;
     created_at: string;
     order_items: (OrderItem & { products: Purchase["product"] })[];
   }[];
@@ -73,6 +75,7 @@ export async function getPurchases(userId: string): Promise<Purchase[]> {
       ...item,
       orderNumber: o.order_number,
       status: o.status,
+      payment_status: o.payment_status,
       date: o.created_at,
       product: products,
     })),

@@ -15,6 +15,7 @@ function pages(): Record<string, Page> {
       body: [
         `${site.name} ("we", "us") respects your privacy. This page explains what we collect and why.`,
         "What we collect: your name, mobile number, email address, delivery address and order history. We use this to create your account, deliver your orders and contact you about them. A profile photo is optional.",
+        "Favourites and reviews: the products you mark with a heart are only visible to you. If you write a review or a comment, your first name, your words and any photos or video you add are public on our site. You can delete them at any time from the product's page.",
         "Try-on photos: if you use try-on with your own photo, we store that photo and the finished picture privately, in your account. Only you can see them on our site, and we never use them in advertising. They stay until you delete them, which you can do at any time from try-on or your account page.",
         "Who makes the try-on picture: when you press the create button, we send your photo and the clothes you picked to our AI partner, AnyAIGC, and the AI services it uses. They may process them outside Nepal and under their own terms. Deleting a photo from our site does not recall a copy already sent to them. If you prefer not to send a photo, use one of our shop models instead.",
         "Payments: online payments are handled by eSewa. We never see or store your eSewa password, MPIN or card details. We only receive a confirmation that a payment succeeded.",
@@ -31,6 +32,7 @@ function pages(): Record<string, Page> {
         "Orders: an order is confirmed when we accept it. We may cancel an order if an item is unavailable or the details look incorrect; any online payment will be refunded.",
         "Delivery: we deliver across Nepal. Delivery times are estimates. Please provide a correct address and a phone number that can be reached.",
         "Cash on delivery: please keep the exact amount ready. Repeated refusal of delivery may lead to cash-on-delivery being disabled for your account.",
+        "Reviews: only customers whose order was delivered can review a product, and one review per product. Be honest and respectful. Add only photos and videos you made, and only show people who agreed to it. We look at reviews before showing them. We show critical reviews too, and leave out only what is fake, offensive, unlawful or about something else.",
         "Try-on: use only photos of yourself, or of an adult who has agreed to it. Everyone in the photo must be 18 or older. Do not upload nude, offensive or unlawful photos. We may limit or stop try-on for anyone who misuses it.",
         "Try-on pictures are made by AI and are only a preview. The real fit, size, colour and details can differ, so please check the product photos and size before you order.",
         "[Add your PAN / VAT details and registered business address here.]",

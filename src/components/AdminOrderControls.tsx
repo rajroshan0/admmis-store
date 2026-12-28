@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { translate, type DictKey } from "@/shared/i18n";
 import { createClient } from "@/lib/supabase/client";
 import type { OrderStatus, PaymentStatus } from "@/shared/types";
 
@@ -46,7 +47,7 @@ export default function AdminOrderControls({
           <label className="label" htmlFor="o-status">Order status</label>
           <select id="o-status" className="input capitalize" value={s} onChange={(e) => setS(e.target.value as OrderStatus)}>
             {STATUSES.map((x) => (
-              <option key={x} value={x} disabled={status === "cancelled" && x !== "cancelled"}>{x}</option>
+              <option key={x} value={x} disabled={status === "cancelled" && x !== "cancelled"}>{translate("en", `status.${x}` as DictKey)}</option>
             ))}
           </select>
         </div>
@@ -59,6 +60,8 @@ export default function AdminOrderControls({
       </div>
       <p className="mt-3 text-xs text-ink-mute">
         For cash on delivery, set payment to <b>paid</b> once the courier hands over the cash. Cancelling an order returns its items to stock.
+        <br />Customers see <b>Completed</b> when an order is delivered and paid, and <b>Returned</b> when it is delivered and refunded.
+        For a return, add the items back to stock yourself if they can be sold again.
       </p>
       <div className="mt-4 flex items-center gap-3">
         <button className="btn-primary" disabled={busy || !dirty} onClick={save}>

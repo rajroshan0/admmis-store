@@ -87,3 +87,55 @@ export const TrashIcon = (p: P) => (
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </svg>
 );
+export const HeartIcon = ({ filled = false, ...p }: P & { filled?: boolean }) => (
+  <svg {...base(p)} fill={filled ? "currentColor" : "none"}>
+    <path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 0-6.9 4.8 4.8 0 0 1 6.8 0l.6.6.6-.6a4.8 4.8 0 0 1 6.8 0 4.9 4.9 0 0 1 0 6.9L12 20.3Z" />
+  </svg>
+);
+export const CommentIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z" />
+  </svg>
+);
+export const StarIcon = ({ filled = true, ...p }: P & { filled?: boolean }) => (
+  <svg {...base(p)} fill={filled ? "currentColor" : "none"}>
+    <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5Z" />
+  </svg>
+);
+export const PlayIcon = (p: P) => (
+  <svg {...base(p)} fill="currentColor">
+    <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+  </svg>
+);
+export const ReceiptIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 8h6M9 12h6" />
+  </svg>
+);
+export const BoxIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5" />
+  </svg>
+);
+export const HomeIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="m3.5 11 8.5-7 8.5 7M6 9.5V20h12V9.5M10 20v-5.5h4V20" />
+  </svg>
+);
+export const DoneIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12.3 2.8 2.8L16 9.5" />
+  </svg>
+);
+export const ReturnIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3" />
+  </svg>
+);
+export const PinIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 21c4.5-4.6 6.8-8 6.8-11a6.8 6.8 0 0 0-13.6 0c0 3 2.3 6.4 6.8 11Z" />
+    <circle cx="12" cy="10" r="2.4" />
+  </svg>
+);

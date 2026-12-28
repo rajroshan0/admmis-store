@@ -6,7 +6,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useCart } from "@/components/CartProvider";
 import Logo from "@/components/Logo";
 import { useLang } from "@/components/LangProvider";
-import { BagIcon, CloseIcon, MenuIcon, SearchIcon, UserIcon } from "@/components/Icons";
+import { BagIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from "@/components/Icons";
+import { reviewsCopy } from "@/lib/reviewsCopy";
 import { createClient } from "@/lib/supabase/client";
 
 export interface HeaderUser {
@@ -71,11 +72,6 @@ export default function Header({ user, storeName }: { user: HeaderUser | null; s
           <Link href="/shop" className="hover:text-brand">
             {t("nav.shop")}
           </Link>
-          {user && (
-            <Link href="/orders" className="hover:text-brand">
-              {t("nav.orders")}
-            </Link>
-          )}
           <Link href="/app" className="hover:text-brand">
             {t("nav.app")}
           </Link>
@@ -104,6 +100,11 @@ export default function Header({ user, storeName }: { user: HeaderUser | null; s
 
         <div className="ml-auto flex items-center gap-1 md:ml-2">
           <div className="hidden md:block">{langToggle}</div>
+          {user && (
+            <Link href="/account#favourites" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-sand" aria-label={reviewsCopy(lang).favourites}>
+              <HeartIcon />
+            </Link>
+          )}
           {user ? (
             <Link
               href="/account"
@@ -152,11 +153,6 @@ export default function Header({ user, storeName }: { user: HeaderUser | null; s
               <Link href="/shop" className="py-3">
                 {t("nav.shop")}
               </Link>
-              {user && (
-                <Link href="/orders" className="py-3">
-                  {t("nav.orders")}
-                </Link>
-              )}
               {user && (
                 <Link href="/account" className="py-3">
                   {t("nav.account")}

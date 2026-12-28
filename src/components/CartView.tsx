@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { useLang } from "@/components/LangProvider";
 import ProductImage from "@/components/ProductImage";
-import { MinusIcon, PlusIcon, TrashIcon } from "@/components/Icons";
+import { HeartIcon, MinusIcon, PlusIcon, TrashIcon } from "@/components/Icons";
+import { addFavourite, useFavourites } from "@/lib/favourites";
+import { reviewsCopy } from "@/lib/reviewsCopy";
 import { formatNPR, pickLang } from "@/shared/format";
 import { shippingFor } from "@/shared/cart";
-import type { StoreSettings } from "@/shared/types";
+import type { CartLine, StoreSettings } from "@/shared/types";
 
 export default function CartView({
   settings,
@@ -19,6 +22,29 @@ export default function CartView({
 }) {
   const { t, lang } = useLang();
   const cart = useCart();
+  const words = reviewsCopy(lang);
+  const router = useRouter();
+  const { userId } = useFavourites();
+  const [note, setNote] = useState<"moved" | "failed" | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+
+  async function moveToFavourites(line: CartLine) {
+    if (!userId) return router.push("/login?next=%2Fcart");
+    setMoving(line.variantId);
+    const saved = await addFavourite(line.productId);
+    setMoving(null);
+    // The item only leaves the cart once it is safely in the favourites.
+    if (saved) cart.remove(line.variantId);
+    setNote(saved ? "moved" : "failed");
+    if (saved) router.refresh();
+  }
+
+  const message = note && (
+    <p role="status" className={`mb-4 rounded-xl px-4 py-3 text-sm ${note === "moved" ? "bg-green-50 text-ok" : "bg-brand-light text-brand-dark"}`}>
+      {note === "moved" ? words.moved : words.error}{" "}
+      {note === "moved" && <Link href="/account#favourites" className="font-semibold underline underline-offset-4">{words.seeFavourites}</Link>}
+    </p>
+  );
 
   // Re-check prices and stock whenever the cart page opens.
   useEffect(() => {
@@ -32,12 +58,15 @@ export default function CartView({
 
   if (cart.lines.length === 0) {
     return (
-      <div className="py-20 text-center">
-        <p className="text-lg text-ink-soft">{t("cart.empty")}</p>
-        <Link href="/shop" className="btn-primary mt-6">
-          {t("cart.continue")}
-        </Link>
-      </div>
+      <>
+        {message}
+        <div className="rounded-2xl border border-dashed border-line py-12 text-center">
+          <p className="text-lg text-ink-soft">{t("cart.empty")}</p>
+          <Link href="/shop" className="btn-primary mt-6">
+            {t("cart.continue")}
+          </Link>
+        </div>
+      </>
     );
   }
 
@@ -49,6 +78,7 @@ export default function CartView({
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:gap-12">
       <div>
+        {message}
         {cart.changed && (
           <p className="mb-4 rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark" role="status">
             {t("cart.updated")}
@@ -77,7 +107,7 @@ export default function CartView({
                     </div>
                     <p className="shrink-0 font-semibold">{formatNPR(l.price * l.quantity)}</p>
                   </div>
-                  <div className="mt-auto flex items-center justify-between pt-3">
+                  <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-3">
                     <div className="flex items-center rounded-full border border-line" role="group" aria-label={t("cart.qty")}>
                       <button
                         type="button"
@@ -101,11 +131,20 @@ export default function CartView({
                     </div>
                     <button
                       type="button"
+                      disabled={moving !== null}
+                      onClick={() => moveToFavourites(l)}
+                      className="order-last -ml-3 flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft hover:bg-sand hover:text-brand disabled:opacity-50 sm:order-none sm:ml-auto"
+                    >
+                      <HeartIcon width={16} height={16} />
+                      {words.moveToFavourites}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => cart.remove(l.variantId)}
-                      className="flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft hover:bg-sand hover:text-brand"
+                      className="ml-auto flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full text-sm text-ink-soft hover:bg-sand hover:text-brand sm:ml-0 sm:px-3"
                     >
                       <TrashIcon width={16} height={16} />
-                      {t("cart.remove")}
+                      <span className="sr-only sm:not-sr-only">{t("cart.remove")}</span>
                     </button>
                   </div>
                 </div>

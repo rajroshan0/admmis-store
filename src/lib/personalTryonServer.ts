@@ -91,7 +91,7 @@ async function getCustomerPhoto(userId: string, slot: PhotoSlot): Promise<TryOnI
   return { data, mimeType };
 }
 
-async function studioImage(file: string): Promise<TryOnImage> {
+export async function studioImage(file: string): Promise<TryOnImage> {
   return { data: await readFile(join(process.cwd(), "public", file)), mimeType: "image/webp" };
 }
 
@@ -134,7 +134,26 @@ function tryOnPrompt(subject: TryOnSubject, people: number, garments: TryOnProdu
   ].filter(Boolean).join(" ");
 }
 
+type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+
+/** A named picture for the AI, so the instructions can refer to it. */
+export const labelled = (label: string, image: TryOnImage): Part[] => [
+  { text: label },
+  { inlineData: { mimeType: image.mimeType, data: Buffer.from(image.data).toString("base64") } },
+];
+
 export async function getProviderImageResponse(subject: TryOnSubject, people: TryOnImage[], garments: TryOnProduct[]) {
+  const showroom = await studioImage(STUDIO_TRYON_IMAGE);
+  return generateImage([
+    { text: tryOnPrompt(subject, people.length, garments) },
+    ...people.flatMap((image, i) => labelled(people.length > 1 ? `PERSON ${i + 1}` : "PERSON", image)),
+    ...garments.flatMap((g, i) => g.images.flatMap((image) => labelled(`GARMENT ${i + 1}`, image))),
+    ...labelled("SHOWROOM", showroom),
+  ], "3:4");
+}
+
+/** Sends one request to the AI provider and returns the picture. Each successful call costs money. */
+export async function generateImage(parts: Part[], aspectRatio: string): Promise<TryOnImage> {
   const apiKey = process.env.ANYAIGC_API_KEY;
   if (!apiKey || apiKey === "YOUR_EXISTING_API_KEY") throw new Error("provider_not_configured");
   const baseUrl = (process.env.ANYAIGC_BASE_URL || "https://anyaigc.ai").replace(/\/+$/, "");
@@ -145,23 +164,13 @@ export async function getProviderImageResponse(subject: TryOnSubject, people: Tr
   }
   const model = process.env.ANYAIGC_MODEL || "gemini-nano-banana-3";
   const imageSize = process.env.TRYON_IMAGE_SIZE === "2K" ? "2K" : "1K";
-  const labelled = (label: string, image: TryOnImage) => [
-    { text: label },
-    { inlineData: { mimeType: image.mimeType, data: Buffer.from(image.data).toString("base64") } },
-  ];
 
-  const showroom = await studioImage(STUDIO_TRYON_IMAGE);
   const response = await fetch(`${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [
-        { text: tryOnPrompt(subject, people.length, garments) },
-        ...people.flatMap((image, i) => labelled(people.length > 1 ? `PERSON ${i + 1}` : "PERSON", image)),
-        ...garments.flatMap((g, i) => g.images.flatMap((image) => labelled(`GARMENT ${i + 1}`, image))),
-        ...labelled("SHOWROOM", showroom),
-      ] }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "3:4", imageSize } },
+      contents: [{ role: "user", parts }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio, imageSize } },
     }),
     signal: AbortSignal.timeout(300_000),
     cache: "no-store",

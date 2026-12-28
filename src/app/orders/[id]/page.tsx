@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import OrderActions from "@/components/OrderActions";
-import { formatDate, PaymentBadge, StatusBadge, Timeline } from "@/components/OrderBits";
+import { formatDate, orderStage, PaymentBadge, StatusBadge, Timeline } from "@/components/OrderBits";
 import ProductImage from "@/components/ProductImage";
 import { requireUser } from "@/lib/auth";
+import { reviewsCopy } from "@/lib/reviewsCopy";
 import { getT } from "@/lib/lang";
 import { createClient } from "@/lib/supabase/server";
 import { formatNPR } from "@/shared/format";
-import type { Order } from "@/shared/types";
+import type { Order, OrderItem } from "@/shared/types";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -26,9 +27,10 @@ export default async function OrderPage({
 
   const { lang, t } = await getT();
   const supabase = await createClient();
-  const { data } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("orders").select("*, order_items(*, products(slug))").eq("id", id).maybeSingle();
   if (!data) notFound();
   const order = data as unknown as Order;
+  const { data: tracking } = await supabase.from("order_tracking").select("courier, tracking_code").eq("order_id", id).maybeSingle();
 
   const canPay =
     order.payment_method === "esewa" &&
@@ -52,7 +54,7 @@ export default async function OrderPage({
 
   return (
     <div className="container-page max-w-3xl py-8 sm:py-12">
-      <Link href="/orders" className="text-sm text-ink-soft hover:text-brand">
+      <Link href="/cart#orders" className="text-sm text-ink-soft hover:text-brand">
         ← {t("orders.back")}
       </Link>
 
@@ -73,14 +75,19 @@ export default async function OrderPage({
           <p className="mt-1 text-sm text-ink-soft">{t("orders.placed", { date: formatDate(order.created_at, lang) })}</p>
         </div>
         <div className="flex gap-2">
-          <StatusBadge status={order.status} lang={lang} />
+          <StatusBadge status={orderStage(order)} lang={lang} />
           <PaymentBadge status={order.payment_status} lang={lang} />
         </div>
       </div>
 
       <section className="card mt-6 p-5 sm:p-6">
         <h2 className="mb-4 font-sans text-sm font-semibold uppercase tracking-wider text-ink-mute">{t("orders.track")}</h2>
-        <Timeline status={order.status} lang={lang} />
+        <Timeline order={order} lang={lang} />
+        {(tracking?.courier || tracking?.tracking_code) && (
+          <p className="mt-4 text-sm">
+            {t("orders.courier")}: <span className="font-semibold">{[tracking.courier, tracking.tracking_code].filter(Boolean).join(", ")}</span>
+          </p>
+        )}
       </section>
 
       {(canPay || canCancel) && (
@@ -91,7 +98,7 @@ export default async function OrderPage({
 
       <section className="card mt-6 divide-y divide-line">
         <h2 className="p-5 pb-3 font-sans text-sm font-semibold uppercase tracking-wider text-ink-mute">{t("orders.items")}</h2>
-        {(order.order_items ?? []).map((i) => (
+        {((order.order_items ?? []) as (OrderItem & { products?: { slug: string } | null })[]).map((i) => (
           <div key={i.id} className="flex gap-4 p-5">
             <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-sand">
               <ProductImage src={i.image} alt={i.name} sizes="64px" />
@@ -101,6 +108,9 @@ export default async function OrderPage({
               <p className="text-sm text-ink-soft">
                 {[i.size, i.color].filter(Boolean).join(" · ")} × {i.quantity}
               </p>
+              {order.status === "delivered" && i.products && (
+                <Link href={`/product/${i.products.slug}#reviews`} className="studio-link !text-sm text-brand-dark">{reviewsCopy(lang).write}</Link>
+              )}
             </div>
             <p className="font-medium">{formatNPR(i.unit_price * i.quantity)}</p>
           </div>

@@ -1,94 +1,147 @@
 import Link from "next/link";
+import PageTitle from "@/components/admin/PageTitle";
+import { fetchAll, getTeam } from "@/lib/admin";
+import { isSale, nameOf, nepalDay, nepalDayStart, showDate, variantName } from "@/lib/adminShared";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
+import type { Order } from "@/shared/types";
 
-export default async function AdminDashboard() {
+interface Line {
+  id: string;
+  href: string;
+  main: string;
+  side: string;
+  alert?: boolean;
+}
+
+function Panel({ title, href, all, lines, empty }: { title: string; href: string; all: string; lines: Line[]; empty: string }) {
+  return (
+    <section className="card flex flex-col">
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <Link href={href} className="text-sm font-medium text-brand hover:underline">{all}</Link>
+      </div>
+      {lines.length === 0 ? (
+        <p className="px-4 pb-5 pt-2 text-sm text-ink-soft">{empty}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-line">
+          {lines.map((l) => (
+            <li key={l.id}>
+              <Link href={l.href} className="flex min-h-[48px] items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-sand/40">
+                <span className="min-w-0 truncate">{l.main}</span>
+                <span className={`shrink-0 ${l.alert ? "font-semibold text-brand-dark" : "text-ink-soft"}`}>{l.side}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const SHOWN = 6;
+
+export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
-  const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-
-  const [{ data: orders }, { data: lowStock }, { count: productCount }] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("id, status, payment_status, payment_method, total, created_at")
-      .gte("created_at", since)
-      .limit(5000),
-    supabase
-      .from("product_variants")
-      .select("id, size, color, stock, products!inner(name_en, slug, is_active)")
-      .lte("stock", 3)
-      .eq("products.is_active", true)
-      .order("stock", { ascending: true })
-      .limit(12),
-    supabase.from("products").select("id", { count: "exact", head: true }),
+  const today = nepalDay();
+  const [recent, pending, refunds, tasks, approvals, low, products, team] = await Promise.all([
+    fetchAll<Order>((from, to) =>
+      supabase.from("orders").select("id, status, payment_method, payment_status, total, created_at")
+        .gte("created_at", nepalDayStart(29).toISOString()).order("created_at").order("id").range(from, to),
+    ),
+    supabase.from("orders").select("id, order_number, shipping_name, total, payment_method, payment_status, created_at")
+      .eq("status", "pending").order("created_at").limit(SHOWN),
+    supabase.from("orders").select("id, order_number, shipping_name, total").eq("status", "cancelled").eq("payment_status", "paid").limit(SHOWN),
+    supabase.from("tasks").select("id, title, due_date, urgent, assignee").neq("status", "done")
+      .order("urgent", { ascending: false }).order("due_date", { ascending: true, nullsFirst: false }).limit(SHOWN),
+    supabase.from("approvals").select("id, title, amount, asked_by").eq("status", "waiting").order("created_at").limit(SHOWN),
+    supabase.from("product_variants").select("id, size, color, stock, products!inner(id, name_en, is_active)")
+      .lte("stock", 3).eq("products.is_active", true).order("stock").limit(SHOWN),
+    supabase.from("products").select("id, name_en, images").eq("is_active", true).order("created_at", { ascending: false }).limit(1000),
+    getTeam(supabase),
   ]);
 
-  const list = orders ?? [];
-  const live = list.filter((o) => o.status !== "cancelled");
-  const revenue = live.reduce((s, o) => s + o.total, 0);
-  const collected = list.filter((o) => o.payment_status === "paid").reduce((s, o) => s + o.total, 0);
-  const pending = list.filter((o) => o.status === "pending").length;
-  const toRefund = list.filter((o) => o.status === "cancelled" && o.payment_status === "paid").length;
-
-  const stats = [
-    { label: "Orders (30 days)", value: String(list.length) },
-    { label: "Waiting for confirmation", value: String(pending), href: "/admin/orders?status=pending" },
-    { label: "Sales (30 days, excl. cancelled)", value: formatNPR(revenue) },
-    { label: "Paid online (30 days)", value: formatNPR(collected) },
-  ];
-
-  type LowRow = { id: string; size: string | null; color: string | null; stock: number; products: { name_en: string; slug: string } | { name_en: string; slug: string }[] };
+  const sales = recent.filter(isSale);
+  const since = (days: number) => {
+    const start = nepalDayStart(days - 1).getTime();
+    return sales.filter((o) => Date.parse(o.created_at) >= start);
+  };
+  const stats = [1, 7, 30].map((days) => {
+    const list = since(days);
+    return {
+      label: days === 1 ? "Sales today" : `Sales in ${days} days`,
+      value: formatNPR(list.reduce((sum, o) => sum + o.total, 0)),
+      orders: list.length,
+    };
+  });
+  const noPhoto = (products.data ?? []).filter((p) => p.images.length === 0);
 
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => {
-          const body = (
-            <>
-              <p className="text-sm text-ink-soft">{s.label}</p>
-              <p className="mt-2 font-display text-2xl font-semibold">{s.value}</p>
-            </>
-          );
-          return s.href ? (
-            <Link key={s.label} href={s.href} className="card p-4 hover:shadow-card">{body}</Link>
-          ) : (
-            <div key={s.label} className="card p-4">{body}</div>
-          );
-        })}
-      </div>
+    <div>
+      <PageTitle title="Overview" sub={showDate(new Date().toISOString())}>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/products/new" className="btn-primary">Add product</Link>
+          <Link href="/admin/tasks" className="btn-ghost">Add task</Link>
+        </div>
+      </PageTitle>
 
-      {toRefund > 0 && (
-        <p className="rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">
-          {toRefund} cancelled order{toRefund > 1 ? "s were" : " was"} paid online and may need a refund.{" "}
-          <Link href="/admin/orders?status=cancelled" className="font-semibold underline">Review</Link>
-        </p>
+      <dl className="mb-6 grid grid-cols-3 divide-x divide-line rounded-2xl bg-sand/70">
+        {stats.map((s) => (
+          <div key={s.label} className="px-3 py-4 sm:px-5">
+            <dt className="text-xs text-ink-soft sm:text-sm">{s.label}</dt>
+            <dd className="mt-1 text-base font-semibold sm:text-2xl">{s.value}</dd>
+            <dd className="text-xs text-ink-soft sm:text-sm">{s.orders} {s.orders === 1 ? "order" : "orders"}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {(refunds.data ?? []).length > 0 && (
+        <div className="mb-5 rounded-2xl bg-brand-light px-4 py-3 text-sm text-brand-dark">
+          <p className="font-semibold">Cancelled but already paid. Check if these need a refund:</p>
+          <p className="mt-1 flex flex-wrap gap-x-4">
+            {(refunds.data ?? []).map((o) => (
+              <Link key={o.id} href={`/admin/orders/${o.id}`} className="underline">#{o.order_number} {o.shipping_name}, {formatNPR(o.total)}</Link>
+            ))}
+          </p>
+        </div>
       )}
 
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Low stock</h2>
-          <Link href="/admin/products" className="text-sm font-medium text-brand hover:underline">
-            {productCount ?? 0} products →
-          </Link>
-        </div>
-        {(lowStock ?? []).length === 0 ? (
-          <p className="text-sm text-ink-soft">Nothing is running low.</p>
-        ) : (
-          <ul className="card divide-y divide-line">
-            {(lowStock as unknown as LowRow[]).map((v) => {
-              const p = Array.isArray(v.products) ? v.products[0] : v.products;
-              return (
-                <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <span>
-                    {p.name_en}
-                    <span className="text-ink-soft"> — {[v.size, v.color].filter(Boolean).join(" · ") || "one size"}</span>
-                  </span>
-                  <span className={`font-semibold ${v.stock === 0 ? "text-brand" : ""}`}>{v.stock === 0 ? "Sold out" : `${v.stock} left`}</span>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Panel
+          title="Orders to confirm" href="/admin/orders?status=pending" all="All waiting" empty="No orders are waiting."
+          lines={(pending.data ?? []).map((o) => ({
+            id: o.id, href: `/admin/orders/${o.id}`, main: `#${o.order_number} ${o.shipping_name}`,
+            side: `${formatNPR(o.total)}${o.payment_method === "esewa" && o.payment_status !== "paid" ? " · not paid" : ""}`,
+          }))}
+        />
+        <Panel
+          title="Tasks" href="/admin/tasks" all="All tasks" empty="Nothing to do. Add a task to share work."
+          lines={(tasks.data ?? []).map((t) => ({
+            id: t.id, href: "/admin/tasks", main: `${t.urgent ? "Urgent: " : ""}${t.title}`,
+            side: t.due_date ? (t.due_date < today ? "Late" : t.due_date === today ? "Today" : showDate(t.due_date)) : t.assignee ? nameOf(team, t.assignee) : "",
+            alert: Boolean(t.due_date && t.due_date <= today),
+          }))}
+        />
+        <Panel
+          title="Waiting for approval" href="/admin/approvals" all="All approvals" empty="Nothing is waiting for a yes or no."
+          lines={(approvals.data ?? []).map((a) => ({
+            id: a.id, href: "/admin/approvals", main: a.title, side: a.amount ? formatNPR(a.amount) : nameOf(team, a.asked_by),
+          }))}
+        />
+        <Panel
+          title="Low stock" href="/admin/stock" all="Stock and prices" empty="Nothing is running low."
+          lines={(low.data ?? []).map((v) => {
+            const p = v.products as unknown as { id: string; name_en: string };
+            return { id: v.id, href: `/admin/stock#${p.id}`, main: `${p.name_en}, ${variantName(v)}`, side: v.stock === 0 ? "Sold out" : `${v.stock} left`, alert: v.stock === 0 };
+          })}
+        />
+        {noPhoto.length > 0 && (
+          <Panel
+            title={`${noPhoto.length} without a photo`} href="/admin/products" all="All products" empty=""
+            lines={noPhoto.slice(0, SHOWN).map((p) => ({ id: p.id, href: `/admin/products/${p.id}`, main: p.name_en, side: "Add photos" }))}
+          />
         )}
-      </section>
+      </div>
     </div>
   );
 }

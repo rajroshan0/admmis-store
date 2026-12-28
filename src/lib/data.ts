@@ -90,7 +90,43 @@ export async function getProducts(opts: ProductQuery = {}, client?: SupabaseClie
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as Product[];
+  return withRatings((data ?? []) as unknown as Product[]);
+}
+
+const createVisitor = () =>
+  createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+/** Stars per product from the reviews shown in the shop, remembered for a minute. */
+const getRatings = unstable_cache(
+  async () => {
+    const visitor = createVisitor();
+    const sums: Record<string, { stars: number; count: number }> = {};
+    const page = 1000;
+    for (let from = 0; ; from += page) {
+      const { data, error } = await visitor.from("reviews").select("product_id, rating").eq("status", "shown")
+        .order("id").range(from, from + page - 1);
+      // Cards simply have no stars when reviews can't be read.
+      if (error) return sums;
+      for (const r of data) {
+        const sum = (sums[r.product_id] ??= { stars: 0, count: 0 });
+        sum.stars += r.rating;
+        sum.count += 1;
+      }
+      if (data.length < page) return sums;
+    }
+  },
+  ["ratings"],
+  { revalidate: 60 },
+);
+
+export async function withRatings(products: Product[]): Promise<Product[]> {
+  const ratings = await getRatings();
+  return products.map((p) => {
+    const sum = ratings[p.id];
+    return sum ? { ...p, rating: { average: Math.round((sum.stars / sum.count) * 10) / 10, count: sum.count } } : p;
+  });
 }
 
 /**
@@ -99,9 +135,7 @@ export async function getProducts(opts: ProductQuery = {}, client?: SupabaseClie
  */
 export const getHomeData = unstable_cache(
   async () => {
-    const visitor = createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const visitor = createVisitor();
     const [categories, featured, newest, settings] = await Promise.all([
       getCategories(visitor),
       getProducts({ featured: true, limit: 12 }, visitor),

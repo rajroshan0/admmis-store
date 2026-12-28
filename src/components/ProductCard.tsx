@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import FavouriteButton from "@/components/FavouriteButton";
+import { StarIcon } from "@/components/Icons";
 import ProductImage from "@/components/ProductImage";
 import { LOW_STOCK, optionsOf, stockOf } from "@/lib/card";
 import { studioCopy } from "@/lib/looks";
+import { reviewsCopy } from "@/lib/reviewsCopy";
 import { tryOnHref } from "@/lib/tryon";
 import { discountPercent, formatNPR, productName } from "@/shared/format";
 import { translate } from "@/shared/i18n";
@@ -56,6 +59,7 @@ export default function ProductCard({
         {label && (
           <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-xs font-bold ${label.style}`}>{label.text}</span>
         )}
+        <FavouriteButton productId={product.id} name={name} />
         {studio && (
           <Link
             href={studio}
@@ -75,6 +79,15 @@ export default function ProductCard({
             {name}
           </Link>
         </h3>
+        {product.rating && (
+          <p className="mt-1.5 flex items-center gap-1 text-xs">
+            <StarIcon width={15} height={15} className="text-marigold-dark" />
+            <span aria-hidden="true"><b>{product.rating.average.toFixed(1)}</b>/5.0 <span className="text-ink-soft">({product.rating.count})</span></span>
+            <span className="sr-only">
+              {reviewsCopy(lang).stars.replace("{n}", product.rating.average.toFixed(1))}, {product.rating.count === 1 ? reviewsCopy(lang).countOne : reviewsCopy(lang).count.replace("{n}", String(product.rating.count))}
+            </span>
+          </p>
+        )}
         {(colors.length > 0 || sizes.length > 0) && (
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft">
             {colors.length > 0 && (

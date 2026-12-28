@@ -44,13 +44,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     if (!wearer || (cutOut < 0 && (!product.images[0] || stockOf(product) === 0))) return [];
     return [{
       ...(GARMENTS[cutOut] ?? { slug: product.slug, rail: product.images[0], width: 7, height: 9, card: true }),
+      // Pictures made in the admin area replace the ones above.
+      ...(product.studio_rail && { rail: product.studio_rail, width: 8.5, height: 11, card: false, ownHanger: false }),
+      ...(product.studio_worn && { worn: product.studio_worn }),
       id: product.id,
       name: productName(product, lang),
       price: formatNPR(product.price),
       soldOut: stockOf(product) === 0,
       wearer,
       colors: tryOnColors(product),
-      order: cutOut >= 0 ? cutOut : product.slug === item ? GARMENTS.length : GARMENTS.length + 1,
+      order: cutOut >= 0 ? cutOut : product.slug === item || product.studio_worn ? GARMENTS.length : GARMENTS.length + 1,
     }];
   });
   const garments = rail.sort((a, b) => a.order - b.order).slice(0, 12);

@@ -3,12 +3,14 @@ import Link from "next/link";
 import AccountForm from "@/components/AccountForm";
 import AccountLooks from "@/components/AccountLooks";
 import AccountPhoto from "@/components/AccountPhoto";
-import { formatDate, StatusBadge } from "@/components/OrderBits";
+import { formatDate, orderStage, StatusBadge } from "@/components/OrderBits";
 import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
 import { getAccount, getPurchases, getRecommendations } from "@/lib/account";
 import { accountCopy } from "@/lib/accountCopy";
 import { requireUser } from "@/lib/auth";
+import { getFavourites } from "@/lib/reviewsServer";
+import { reviewsCopy } from "@/lib/reviewsCopy";
 import { getT } from "@/lib/lang";
 import { isPersonalTryOnEnabled, isTryOnShown } from "@/lib/personalTryonServer";
 import { productHref } from "@/lib/tryon";
@@ -21,7 +23,8 @@ export default async function AccountPage() {
   const user = await requireUser("/account");
   const { lang } = await getT();
   const labels = accountCopy(lang);
-  const [account, purchases] = await Promise.all([getAccount(user.id), getPurchases(user.id)]);
+  const words = reviewsCopy(lang);
+  const [account, purchases, favourites] = await Promise.all([getAccount(user.id), getPurchases(user.id), getFavourites(user.id)]);
   const recommended = await getRecommendations(purchases);
   const { name, phone, address, city, district } = account;
 
@@ -48,10 +51,21 @@ export default async function AccountPage() {
         </div>
 
         <div className="space-y-12">
+          <section id="favourites" className="scroll-mt-24">
+            <h2 className="text-2xl font-semibold">{words.favourites}</h2>
+            {favourites.length === 0 ? (
+              <p className="mt-3 text-ink-soft">{words.noFavourites}</p>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                {favourites.map((p) => <ProductCard key={p.id} product={p} lang={lang} tryOn={isTryOnShown()} />)}
+              </div>
+            )}
+          </section>
+
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-4">
               <h2 className="text-2xl font-semibold">{labels.bought}</h2>
-              <Link href="/orders" className="studio-link text-brand-dark">{labels.allOrders}</Link>
+              <Link href="/cart#orders" className="studio-link text-brand-dark">{labels.allOrders}</Link>
             </div>
             {purchases.length === 0 ? (
               <div className="mt-3">
@@ -68,7 +82,7 @@ export default async function AccountPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <p className="font-semibold">{p.name}</p>
-                        <StatusBadge status={p.status} lang={lang} />
+                        <StatusBadge status={orderStage(p)} lang={lang} />
                       </div>
                       <p className="mt-0.5 text-sm text-ink-soft">
                         {[p.size, p.color, p.quantity > 1 && labels.quantity.replace("{n}", String(p.quantity))].filter(Boolean).join(" · ")}
@@ -82,6 +96,9 @@ export default async function AccountPage() {
                         </Link>
                         {p.product && (
                           <Link href={productHref(p.product.slug, p.color)} className="studio-link text-brand-dark">{labels.again}</Link>
+                        )}
+                        {p.product && p.status === "delivered" && (
+                          <Link href={`/product/${p.product.slug}#reviews`} className="studio-link text-brand-dark">{words.write}</Link>
                         )}
                       </p>
                     </div>

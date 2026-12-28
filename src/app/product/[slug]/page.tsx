@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
+import FavouriteButton from "@/components/FavouriteButton";
 import ProductCard from "@/components/ProductCard";
+import Reviews from "@/components/reviews/Reviews";
+import { average } from "@/lib/reviews";
+import { getReviews } from "@/lib/reviewsServer";
 import { isTryOnShown } from "@/lib/personalTryonServer";
-import ProductImage from "@/components/ProductImage";
+import ProductGallery from "@/components/ProductGallery";
 import { getProductBySlug, getProducts } from "@/lib/data";
 import { getT } from "@/lib/lang";
 import { absoluteUrl } from "@/lib/site";
@@ -39,10 +43,11 @@ export default async function ProductPage({ params, searchParams }: {
   if (!product) notFound();
 
   // "You may also like": same category first, topped up with newest items so there are always 4.
-  const sameCategory = product.category_id
-    ? await getProducts({ categoryId: product.category_id, excludeId: product.id, limit: 4 })
-    : [];
-  const everything = await getProducts({ sort: "new", excludeId: product.id, limit: 28 });
+  const [sameCategory, everything, reviews] = await Promise.all([
+    product.category_id ? getProducts({ categoryId: product.category_id, excludeId: product.id, limit: 4 }) : [],
+    getProducts({ sort: "new", excludeId: product.id, limit: 28 }),
+    getReviews(product.id),
+  ]);
   const related = [...sameCategory, ...everything.filter((p) => !sameCategory.some((s) => s.id === p.id))].slice(0, 4);
   // ...then the rest of the shop continues below, without repeating anything already shown.
   const more = everything.filter((p) => !related.some((r) => r.id === p.id)).slice(0, 12);
@@ -58,6 +63,9 @@ export default async function ProductPage({ params, searchParams }: {
     name: product.name_en,
     description: product.description_en ?? undefined,
     image: product.images,
+    ...(reviews.shown.length > 0 && {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: average(reviews.shown), reviewCount: reviews.shown.length },
+    }),
     offers: {
       "@type": "Offer",
       priceCurrency: "NPR",
@@ -88,21 +96,7 @@ export default async function ProductPage({ params, searchParams }: {
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
-        {/* Gallery */}
-        <div>
-          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-sand">
-            <ProductImage src={product.images[0]} alt={name} sizes="(min-width: 768px) 50vw, 100vw" priority />
-          </div>
-          {product.images.length > 1 && (
-            <div className="mt-3 grid grid-cols-4 gap-3">
-              {product.images.slice(1, 5).map((src, i) => (
-                <div key={src} className="relative aspect-square overflow-hidden rounded-xl border border-line bg-sand">
-                  <ProductImage src={src} alt={`${name} ${i + 2}`} sizes="12vw" />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ProductGallery key={product.id} productId={product.id} name={name} images={product.images} />
 
         {/* Details */}
         <div>
@@ -120,6 +114,7 @@ export default async function ProductPage({ params, searchParams }: {
           </p>
 
           <AddToCart key={`${product.id}-${wanted}`} product={product} wantedColor={wanted} />
+          <FavouriteButton productId={product.id} name={name} wide />
 
           {description && (
             <section className="mt-8 border-t border-line pt-6">
@@ -131,6 +126,14 @@ export default async function ProductPage({ params, searchParams }: {
           )}
         </div>
       </div>
+
+      <Reviews key={product.id} productId={product.id} slug={product.slug} data={reviews} />
+      {reviews.setupNote && (
+        <p className="mt-3 rounded-xl bg-marigold-light px-4 py-3 text-sm">
+          <b>One step left:</b> run <code>supabase/migrations/007_favourites_reviews.sql</code> in Supabase → SQL Editor to switch on
+          reviews and favourites. Customers don’t see this note.
+        </p>
+      )}
 
       {related.length > 0 && (
         <section className="mt-16">

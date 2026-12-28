@@ -125,7 +125,7 @@ export default function PromoManager({ initial }: { initial: PromoRow[] }) {
         </div>
       </form>
 
-      <div className="card overflow-x-auto">
+      <div className="card relative overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-line bg-sand/50 text-xs text-ink-mute">
             <tr>

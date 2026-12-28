@@ -1,4 +1,5 @@
 import PromoManager, { type PromoRow } from "@/components/PromoManager";
+import PageTitle from "@/components/admin/PageTitle";
 import { requireAdmin } from "@/lib/auth";
 
 export const metadata = { title: "Promo codes" };
@@ -16,5 +17,10 @@ export default async function AdminPromos() {
       </div>
     );
   }
-  return <PromoManager initial={(data ?? []) as PromoRow[]} />;
+  return (
+    <div>
+      <PageTitle title="Promo codes" />
+      <PromoManager initial={(data ?? []) as PromoRow[]} />
+    </div>
+  );
 }

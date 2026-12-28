@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminOrderControls from "@/components/AdminOrderControls";
+import Notes, { type Note } from "@/components/admin/Notes";
+import Tracking from "@/components/admin/Tracking";
+import { getTeam } from "@/lib/admin";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order } from "@/shared/types";
@@ -12,13 +15,18 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const { data } = await supabase.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle();
   if (!data) notFound();
   const o = data as unknown as Order;
+  const [{ data: tracking }, { data: notes }, team] = await Promise.all([
+    supabase.from("order_tracking").select("courier, tracking_code").eq("order_id", id).maybeSingle(),
+    supabase.from("admin_notes").select("id, body, author, created_at").eq("order_id", id).order("created_at"),
+    getTeam(supabase),
+  ]);
   const needsRefund = o.status === "cancelled" && o.payment_status === "paid";
 
   return (
     <div className="max-w-3xl space-y-6">
       <Link href="/admin/orders" className="text-sm text-ink-soft hover:text-brand">← All orders</Link>
       <div>
-        <h2 className="text-2xl font-semibold">Order #{o.order_number}</h2>
+        <h1 className="text-3xl font-semibold">Order #{o.order_number}</h1>
         <p className="text-sm text-ink-soft">
           {new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Asia/Kathmandu", dateStyle: "long", timeStyle: "short" })}
         </p>
@@ -31,6 +39,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       )}
 
       <AdminOrderControls orderId={o.id} status={o.status} paymentStatus={o.payment_status} />
+      <Tracking orderId={o.id} courier={tracking?.courier ?? ""} code={tracking?.tracking_code ?? ""} />
 
       <section className="card divide-y divide-line">
         {(o.order_items ?? []).map((i) => (
@@ -52,19 +61,25 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-4 sm:grid-cols-2">
         <section className="card p-4 text-sm">
-          <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wider text-ink-mute">Deliver to</h3>
-          <p className="font-medium">{o.shipping_name}</p>
+          <h3 className="mb-2 font-sans text-sm font-semibold">Deliver to</h3>
+          <p className="font-medium"><Link href={`/admin/customers/${o.user_id}`} className="hover:underline">{o.shipping_name}</Link></p>
           <p><a href={`tel:${o.shipping_phone}`} className="text-brand">{o.shipping_phone}</a></p>
           <p className="text-ink-soft">{[o.shipping_address, o.shipping_city, o.shipping_district].filter(Boolean).join(", ")}</p>
           {o.notes && <p className="mt-2 italic text-ink-soft">“{o.notes}”</p>}
         </section>
         <section className="card p-4 text-sm">
-          <h3 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wider text-ink-mute">Payment</h3>
+          <h3 className="mb-2 font-sans text-sm font-semibold">Payment</h3>
           <p className="font-medium uppercase">{o.payment_method}</p>
           <p className="text-ink-soft">Status: {o.payment_status}</p>
           {o.esewa_ref_id && <p className="text-ink-soft">eSewa ref: {o.esewa_ref_id}</p>}
           {o.paid_at && <p className="text-ink-soft">Paid: {new Date(o.paid_at).toLocaleString("en-GB", { timeZone: "Asia/Kathmandu" })}</p>}
         </section>
+      </div>
+
+      <Notes about={{ order_id: o.id }} notes={(notes ?? []) as Note[]} team={team} />
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/admin/tasks?order=${o.id}`} className="btn-ghost">Add a task for this order</Link>
+        <Link href={`/admin/approvals?order=${o.id}`} className="btn-ghost">Ask for approval</Link>
       </div>
     </div>
   );

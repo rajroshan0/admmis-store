@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const verified = verifyCallback(request.nextUrl.searchParams.get("data"));
   if (!verified.ok) {
     console.warn("eSewa callback rejected: bad or missing signature");
-    return redirectTo("/orders?payment=invalid");
+    return redirectTo("/cart?payment=invalid");
   }
   const { data } = verified;
 
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   if (!order) {
     console.warn("eSewa callback for unknown transaction", transactionUuid);
-    return redirectTo("/orders?payment=invalid");
+    return redirectTo("/cart?payment=invalid");
   }
 
   const orderPath = `/orders/${order.id}`;
