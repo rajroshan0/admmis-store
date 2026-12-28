@@ -3,6 +3,7 @@ import Link from "next/link";
 import OfferSticker from "@/components/OfferSticker";
 import { offer } from "@/lib/offer";
 import { pickLang } from "@/shared/format";
+import { translate } from "@/shared/i18n";
 import type { Lang } from "@/shared/types";
 
 /** Wide campaign photo with the current offer (edit the offer in src/lib/offer.ts). */
@@ -39,6 +40,12 @@ export default function FestiveBanner({
           />
           <h2 className="text-balance text-4xl font-extrabold sm:text-5xl">{title}</h2>
           <p className="mt-3 text-white/80">{pickLang(lang, offer.strip.en, offer.strip.ne)}</p>
+          {offer.code && (
+            <p className="mt-3 text-sm">
+              {translate(lang, "offer.code")}{" "}
+              <b className="ml-1 rounded-md bg-brand px-2 py-1 tracking-wide">{offer.code}</b>
+            </p>
+          )}
           <Link href={offer.href} className="btn-marigold mt-6 self-start px-8">
             {cta}
           </Link>

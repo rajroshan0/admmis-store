@@ -20,7 +20,7 @@ import { formatNPR, pickLang, productName } from "@/shared/format";
 const ROW = 4;
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ try?: string; item?: string }> }) {
-  const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest, settings }] = await Promise.all([
+  const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest }] = await Promise.all([
     getT(),
     getHomeData(),
   ]);
@@ -63,11 +63,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const categoryHref = (slug: string) =>
     categories.some((c) => c.slug === slug) ? `/shop?category=${slug}` : "/shop";
 
-  const freeOver = formatNPR(settings.free_shipping_over);
   const trust = [
     { icon: CashIcon, title: t("home.trust_cod"), sub: t("home.trust_cod_sub") },
     { icon: PhoneIcon, title: t("home.trust_esewa"), sub: t("home.trust_esewa_sub") },
-    { icon: TruckIcon, title: t("home.trust_delivery"), sub: t("home.trust_delivery_sub", { amount: freeOver }) },
+    { icon: TruckIcon, title: t("home.trust_delivery") },
     { icon: SwapIcon, title: t("home.trust_returns"), sub: t("home.trust_returns_sub") },
   ];
 
@@ -75,7 +74,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ...(offer.active ? [pickLang(lang, offer.strip.en, offer.strip.ne)] : []),
     t("home.trust_esewa"),
     t("home.trust_cod"),
-    `${t("home.trust_delivery")} · ${t("home.trust_delivery_sub", { amount: freeOver })}`,
+    t("home.trust_delivery"),
     t("home.trust_returns"),
   ];
 
@@ -101,7 +100,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             : null
         }
       />
-      <Marquee items={stripItems} />
+      <Marquee
+        items={stripItems}
+        code={offer.active && offer.code ? { label: t("offer.code"), value: offer.code } : undefined}
+        snowYear={offer.snowYear}
+      />
 
       {/* Featured */}
       {featured.length > 0 && (
@@ -142,13 +145,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className="mt-16 bg-sand sm:mt-24">
         <div className="container-page grid grid-cols-2 gap-x-4 gap-y-6 py-9 lg:grid-cols-4">
           {trust.map(({ icon: Icon, title, sub }) => (
-            <div key={title} className="flex items-start gap-3">
+            <div key={title} className={`flex gap-3 ${sub ? "items-start" : "items-center"}`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand">
                 <Icon />
               </span>
               <div>
                 <p className="text-sm font-semibold">{title}</p>
-                <p className="text-xs text-ink-soft">{sub}</p>
+                {sub && <p className="text-xs text-ink-soft">{sub}</p>}
               </div>
             </div>
           ))}

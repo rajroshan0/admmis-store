@@ -17,6 +17,7 @@ export default function ShopLocation({ lang }: { lang: Lang }) {
     name: site.name,
     url: absoluteUrl("/"),
     telephone: shop.phone,
+    email: shop.email,
     address: { "@type": "PostalAddress", streetAddress: "Janaki Chowk, near Janaki Temple", addressLocality: "Janakpur", addressCountry: "NP" },
     geo: { "@type": "GeoCoordinates", latitude: shop.lat, longitude: shop.lng },
   };

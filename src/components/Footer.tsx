@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import SocialLinks from "@/components/SocialLinks";
 import { shop, shopUrl } from "@/lib/shop";
 import { site } from "@/lib/site";
 import { translate } from "@/shared/i18n";
@@ -7,7 +8,6 @@ import type { Lang } from "@/shared/types";
 
 export default function Footer({ lang }: { lang: Lang }) {
   const t = (k: Parameters<typeof translate>[1]) => translate(lang, k);
-  const brandOf = translate(lang, "brand.of", { company: site.company });
   return (
     <footer className="mt-20 border-t border-line bg-sand/60">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-3">
@@ -15,8 +15,9 @@ export default function Footer({ lang }: { lang: Lang }) {
           <p className="text-2xl">
             <Logo />
           </p>
-          <p className="mt-1 text-sm font-medium text-ink">{brandOf}</p>
+          <p className="mt-1 text-sm font-medium text-ink">{site.company}</p>
           <p className="mt-2 max-w-xs text-sm text-ink-soft">{t("brand.tagline")}</p>
+          <SocialLinks />
         </div>
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-mute">{t("footer.help")}</h2>
@@ -42,7 +43,7 @@ export default function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="border-t border-line py-4 text-center text-xs text-ink-mute">
-        © {new Date().getFullYear()} {site.name} ({lang === "en" ? brandOf.charAt(0).toLowerCase() + brandOf.slice(1) : brandOf}). {t("footer.rights")}
+        © {new Date().getFullYear()} {site.name} · {site.company}. {t("footer.rights")}
       </div>
     </footer>
   );

@@ -12,14 +12,18 @@ export const offer = {
   /** Big number on the sticker, e.g. 25 -> "25%". */
   percent: 25,
   title: {
-    en: "Festive collection",
-    ne: "उत्सव सङ्ग्रह",
+    en: "New Year offer",
+    ne: "नयाँ वर्ष अफर",
   },
   /** Short line used in the scrolling strip. */
   strip: {
-    en: "Up to 25% off the festive collection",
-    ne: "उत्सव सङ्ग्रहमा २५% सम्म छुट",
+    en: "New Year discount: up to 25% off",
+    ne: "नयाँ वर्ष छुट: २५% सम्म",
   },
+  /** Shown in the strip and banner. It must also exist in Admin → Promo codes, or the checkout refuses it. "" hides it. */
+  code: "ADMMIS2027",
+  /** Falling snow and the bears, with this year on the sign. Set to "" when winter is over. */
+  snowYear: "2027",
   /** Where the hero button goes. */
   href: "/shop",
 };

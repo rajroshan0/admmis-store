@@ -37,14 +37,14 @@ function pages(): Record<string, Page> {
         "Try-on: use only photos of yourself, or of an adult who has agreed to it. Everyone in the photo must be 18 or older. Do not upload nude, offensive or unlawful photos. We may limit or stop try-on for anyone who misuses it.",
         "Try-on pictures are made by AI and are only a preview. The real fit, size, colour and details can differ, so please check the product photos and size before you order.",
         `Our shop: ${shop.en.address}. Open ${shop.en.hours}.`,
-        "[Add your PAN / VAT number here.]",
+        `PAN No: ${shop.pan}`,
         `Contact: ${contact}.`,
       ],
     },
     returns: {
       title: "Returns & exchange",
       body: [
-        "If something is wrong with your order, contact us within [7] days of delivery with your order number and a photo.",
+        "If something is wrong with your order, contact us within 3 days of delivery with your order number and a photo.",
         "Eligible items: unused, unwashed items with original tags and packaging. Items that arrive damaged or incorrect are always eligible.",
         "How it works: we will arrange an exchange or refund once we have received and checked the item. Refunds for eSewa payments go back to the original eSewa account; cash-on-delivery refunds are sent to a wallet or bank account of your choice.",
         "Not eligible: innerwear, items made to order, and items damaged after delivery.",

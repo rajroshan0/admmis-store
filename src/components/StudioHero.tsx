@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ClothesRail, { type RailGarment } from "@/components/ClothesRail";
+import { Snowfall } from "@/components/Snow";
 import StudioModel, { type Outfit } from "@/components/StudioModel";
 import TryOnPhotos from "@/components/TryOnPhotos";
 import { TRYON_API, useTryOn } from "@/components/useTryOn";
 import { EVERYDAY_IMAGE, HIM_IMAGE, STUDIO_IMAGE, type StudioCopy } from "@/lib/looks";
+import { offer } from "@/lib/offer";
 import { productHref, type PhotoSlot, type TryOnSubject, type Wearer } from "@/lib/tryon";
 import type { TryOnCopy } from "@/lib/tryonCopy";
 
@@ -121,9 +123,16 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
 
   return (
     <section ref={section} className="studio relative flex scroll-mt-16 flex-col overflow-hidden lg:block">
+      {/* The shop photo, behind the words, the models and the rail. */}
+      <div className="studio-backdrop" aria-hidden="true">
+        <Image src={STUDIO_IMAGE} alt="" fill priority sizes="100vw" className="studio-room object-cover" />
+      </div>
+      <div className={`studio-haze ${trying ? "is-trying" : ""}`} aria-hidden="true" />
+      {offer.snowYear && <Snowfall count={28} className="-z-[1]" />}
+
       {/* This box spans the whole studio on computers, so only its text column may catch clicks. */}
       <div className="container-page relative z-10 contents lg:pointer-events-none lg:grid lg:min-h-[min(calc(100svh-4rem),50rem)] lg:grid-cols-[minmax(0,27rem)_1fr] lg:items-center">
-        <div className="contents lg:pointer-events-auto lg:block lg:py-6">
+        <div className="studio-words contents lg:pointer-events-auto lg:block lg:py-6">
           <div className="order-1 px-4 pb-4 pt-9 sm:px-6 lg:p-0">
             <h1 className={trying ? "sr-only" : "text-balance text-[2.6rem] font-extrabold leading-[1.04] sm:text-[3.4rem]"}>
               {title.split(" ").map((word, i) => (
@@ -187,7 +196,7 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
               </div>
             ) : (
               <>
-                <p className="mt-4 max-w-sm text-base text-ink-soft">{sub}</p>
+                <p className="mt-4 max-w-sm text-base text-ink-soft font-medium">{sub}</p>
                 <Link href={shopHref[view]} className="btn-primary mt-6 px-8 text-base">
                   {view === "woman" ? labels.shopWomen : view === "man" ? labels.shopMen : cta}
                 </Link>
@@ -348,8 +357,6 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
 
       {/* The studio */}
       <div ref={stage} className="studio-stage order-2 scroll-mt-16" aria-busy={busy === "picture"}>
-        <Image src={STUDIO_IMAGE} alt="" fill priority sizes="100vw" className="studio-room object-cover" />
-        <div className="studio-haze" aria-hidden="true" />
         <div className="studio-floor">
           {result?.imageUrl || photos.length > 0 ? (
             <div className="studio-frames">

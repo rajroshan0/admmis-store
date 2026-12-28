@@ -3,7 +3,6 @@ import type { Lang } from "./types";
 export const en = {
   // brand / nav
   "brand.tagline": "Everyday style, delivered across Nepal",
-  "brand.of": "A brand of {company}",
   "nav.shop": "Shop",
   "nav.cart": "Cart",
   "nav.account": "Account",
@@ -90,11 +89,11 @@ export const en = {
   "home.trust_esewa": "Pay with eSewa",
   "home.trust_esewa_sub": "Fast and secure",
   "home.trust_delivery": "Delivery across Nepal",
-  "home.trust_delivery_sub": "Free over {amount}",
   "home.trust_returns": "Easy exchange",
   "home.trust_returns_sub": "See our returns policy",
   "home.empty": "Products are coming soon.",
   "offer.off": "OFF",
+  "offer.code": "Promo code",
   "home.cat_cta": "Browse",
 
   // shop
@@ -303,7 +302,6 @@ export type Dict = Record<DictKey, string>;
 
 export const ne: Dict = {
   "brand.tagline": "नेपालभर दैनिक स्टाइल, घरसम्म",
-  "brand.of": "{company} को ब्रान्ड",
   "nav.shop": "पसल",
   "nav.cart": "कार्ट",
   "nav.account": "खाता",
@@ -389,11 +387,11 @@ export const ne: Dict = {
   "home.trust_esewa": "eSewa भुक्तानी",
   "home.trust_esewa_sub": "छिटो र सुरक्षित",
   "home.trust_delivery": "नेपालभर डेलिभरी",
-  "home.trust_delivery_sub": "{amount} भन्दा माथि निःशुल्क",
   "home.trust_returns": "सजिलो साट्ने सुविधा",
   "home.trust_returns_sub": "फिर्ता नीति हेर्नुहोस्",
   "home.empty": "सामानहरू छिट्टै आउँदैछन्।",
   "offer.off": "छुट",
+  "offer.code": "प्रोमो कोड",
   "home.cat_cta": "हेर्नुहोस्",
 
   "shop.title": "पसल",
