@@ -43,7 +43,7 @@ export default function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="border-t border-line py-4 text-center text-xs text-ink-mute">
-        © {new Date().getFullYear()} {site.name} · {site.company}. {t("footer.rights")}
+        © {new Date().getFullYear()} {site.name} · {site.company}
       </div>
     </footer>
   );

@@ -94,6 +94,8 @@ export const en = {
   "home.empty": "Products are coming soon.",
   "offer.off": "OFF",
   "offer.code": "Promo code",
+  "offer.code_short": "Code",
+  "offer.shop": "Shop now",
   "home.cat_cta": "Browse",
 
   // shop
@@ -269,7 +271,6 @@ export const en = {
   "footer.privacy": "Privacy policy",
   "footer.terms": "Terms of service",
   "footer.returns": "Returns & exchange",
-  "footer.rights": "All rights reserved.",
   "footer.contact": "Contact",
 
   // errors / common
@@ -392,6 +393,8 @@ export const ne: Dict = {
   "home.empty": "सामानहरू छिट्टै आउँदैछन्।",
   "offer.off": "छुट",
   "offer.code": "प्रोमो कोड",
+  "offer.code_short": "कोड",
+  "offer.shop": "किन्नुहोस्",
   "home.cat_cta": "हेर्नुहोस्",
 
   "shop.title": "पसल",
@@ -558,7 +561,6 @@ export const ne: Dict = {
   "footer.privacy": "गोपनीयता नीति",
   "footer.terms": "सेवाका सर्तहरू",
   "footer.returns": "फिर्ता र साटासाट",
-  "footer.rights": "सर्वाधिकार सुरक्षित।",
   "footer.contact": "सम्पर्क",
 
   "err.generic": "केही गडबड भयो। कृपया फेरि प्रयास गर्नुहोस्।",

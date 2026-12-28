@@ -192,9 +192,7 @@ export function SnowScene({ year }: { year: string }) {
       </svg>
       <div className="sledge"><SledgeCub /></div>
       <WavingBear year={year} />
-      <svg viewBox="0 0 1200 40" preserveAspectRatio="none" className="snow-front">
-        <path d="M0 18C120 34 250 6 420 16s270 20 420 6 240-14 360 0V40H0Z" fill="#f8f6fc" />
-      </svg>
+      <div className="snow-front" />
     </div>
   );
 }

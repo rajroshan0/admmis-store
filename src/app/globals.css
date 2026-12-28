@@ -128,17 +128,20 @@
   to   { transform: translate(0, 100%); }
 }
 /* The last few pixels are the page's colour, or a thin dark line shows under the snow. */
-.marquee:has(.snow-scene) { background: linear-gradient(to top, #f8f6fc 4px, #1a1740 4px); }
-.snow-scene { position: relative; height: 5rem; margin-bottom: -1px; }
+.winter { background: linear-gradient(to top, #f8f6fc 4px, transparent 4px), linear-gradient(#0d0b26, #1f1b4d); }
+.offer-pill { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.9rem; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 999px; background: rgb(255 255 255 / 0.1); white-space: nowrap; }
+.snow-scene { position: relative; isolation: isolate; height: 5rem; margin-bottom: -1px; }
 .snow-scene > svg, .sledge { position: absolute; }
 .snow-tree { bottom: 0.7rem; }
-.baubles { position: absolute; inset: 0; border-top: 1px solid rgb(255 255 255 / 0.16); }
+.baubles { position: absolute; inset: 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
 .baubles span { position: absolute; top: 0; transform-origin: 50% 0; animation: bauble-swing ease-in-out infinite alternate; }
 .baubles i { display: block; width: 1px; margin: 0 auto -1px; background: rgb(255 255 255 / 0.55); }
 @keyframes bauble-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
-.snow-back, .snow-front { left: 0; bottom: 0; width: 100%; }
+.snow-back { left: 0; bottom: 0; width: 100%; }
 .snow-back { height: 1.9rem; }
-.snow-front { height: calc(1.1rem + 3px); bottom: -3px; }
+/* Heaped snow, the same piece side by side, with a soft glow. Its last pixels are empty, or they show as a line on top. */
+.snow-front { position: absolute; inset: auto 0 -3px; height: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='28' viewBox='0 0 300 28'%3E%3Cpath fill='%23f8f6fc' d='M0 12C12 12 14 4 30 4S50 13 62 12 82 2 102 3s22 11 36 10 16-7 30-7 18 9 32 8 18-11 36-10 18 9 30 9 18-1 34-1V26H0Z'/%3E%3C/svg%3E") repeat-x; }
+.snow-front::before { content: ""; position: absolute; inset: -22px 0 0; z-index: -1; background: linear-gradient(to top, rgb(200 212 255 / 0.45), transparent); }
 .bear-big { right: 14%; bottom: 0.35rem; height: 4.5rem; }
 .bear-wave { transform-origin: 116px 88px; animation: bear-wave 1.5s ease-in-out infinite alternate; }
 @keyframes bear-wave { from { transform: rotate(-14deg); } to { transform: rotate(20deg); } }

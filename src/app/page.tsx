@@ -2,6 +2,7 @@ import Link from "next/link";
 import CategoryBrowse from "@/components/CategoryBrowse";
 import FestiveBanner from "@/components/FestiveBanner";
 import Marquee from "@/components/Marquee";
+import WinterOffer from "@/components/WinterOffer";
 import ProductCard from "@/components/ProductCard";
 import ShopLocation from "@/components/ShopLocation";
 import StudioHero from "@/components/StudioHero";
@@ -100,11 +101,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             : null
         }
       />
-      <Marquee
-        items={stripItems}
-        code={offer.active && offer.code ? { label: t("offer.code"), value: offer.code } : undefined}
-        snowYear={offer.snowYear}
-      />
+      {offer.snowYear ? <WinterOffer lang={lang} /> : <Marquee items={stripItems} />}
 
       {/* Featured */}
       {featured.length > 0 && (

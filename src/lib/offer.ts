@@ -22,6 +22,22 @@ export const offer = {
   },
   /** Shown in the strip and banner. It must also exist in Admin → Promo codes, or the checkout refuses it. "" hides it. */
   code: "ADMMIS2027",
+  /** The snowy strip's words. */
+  sale: {
+    en: "New Year Sale",
+    ne: "नयाँ वर्ष सेल",
+    offEn: "up to 25% off",
+    offNe: "२५% सम्म छुट",
+  },
+  /**
+   * The clock in the snowy strip, in Nepal time. It hides itself when the time has passed.
+   * For the end of the sale, put that day in "to" and change the words to "ends in" / "सकिन बाँकी".
+   */
+  countdown: {
+    to: "2027-01-01T00:00:00+05:45",
+    en: "2027 starts in",
+    ne: "२०२७ आउन बाँकी",
+  },
   /** Falling snow and the bears, with this year on the sign. Set to "" when winter is over. */
   snowYear: "2027",
   /** Where the hero button goes. */
