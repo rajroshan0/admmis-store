@@ -21,9 +21,11 @@ type Picks = Record<Wearer, { slug: string; color: string } | null>;
  * Landing-page hero. Visitors choose woman, man or couple, dress the models from the rail,
  * and can switch the same studio to try-on to see the clothes on themselves.
  */
-export default function StudioHero({ title, sub, cta, garments, labels, shopHref, tryOn }: {
+export default function StudioHero({ eyebrow, title, accent, cta, garments, labels, shopHref, tryOn }: {
+  eyebrow: string;
+  /** A new line in the text starts a new line on screen. */
   title: string;
-  sub: string;
+  accent: string;
   cta: string;
   garments: RailGarment[];
   labels: StudioCopy;
@@ -134,17 +136,16 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
       <div className="container-page relative z-10 contents lg:pointer-events-none lg:grid lg:min-h-[min(calc(100svh-4rem),50rem)] lg:grid-cols-[minmax(0,27rem)_1fr] lg:items-center">
         <div className="studio-words contents lg:pointer-events-auto lg:block lg:py-6">
           <div className="order-1 px-4 pb-4 pt-9 sm:px-6 lg:p-0">
-            <h1 className={trying ? "sr-only" : "text-balance text-[2.6rem] font-extrabold leading-[1.04] sm:text-[3.4rem]"}>
-              {title.split(" ").map((word, i) => (
-                <span key={i}>
-                  {i > 0 && " "}
+            {!trying && <p className="studio-eyebrow hero-fade">{eyebrow}</p>}
+            <h1 className={trying ? "sr-only" : "studio-title"}>
+              {title.split("\n").map((line, i) => (
+                <span key={line}>
                   <span className="hero-word-mask">
-                    <span className="hero-word" style={{ animationDelay: `${0.05 + i * 0.08}s` }}>
-                      {word}
-                    </span>
-                  </span>
+                    <span className="hero-word" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>{line}</span>
+                  </span>{" "}
                 </span>
               ))}
+              <span className="studio-accent hero-fade" style={{ animationDelay: "0.35s" }}>{accent}</span>
             </h1>
             {trying && text ? (
               <div>
@@ -195,12 +196,9 @@ export default function StudioHero({ title, sub, cta, garments, labels, shopHref
                 )}
               </div>
             ) : (
-              <>
-                <p className="mt-4 max-w-sm text-base text-ink-soft font-medium">{sub}</p>
-                <Link href={shopHref[view]} className="btn-primary mt-6 px-8 text-base">
-                  {view === "woman" ? labels.shopWomen : view === "man" ? labels.shopMen : cta}
-                </Link>
-              </>
+              <Link href={shopHref[view]} className="btn-primary studio-cta">
+                {view === "woman" ? labels.shopWomen : view === "man" ? labels.shopMen : cta}
+              </Link>
             )}
           </div>
 

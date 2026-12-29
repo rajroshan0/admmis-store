@@ -10,7 +10,7 @@ const config: Config = {
         paper: "#f8f6fc",
         sand: "#ece8f6",
         line: "#ddd7ec",
-        ink: { DEFAULT: "#1a1740", soft: "#4d4a74", mute: "#7d7aa0" },
+        ink: { DEFAULT: "#1a1740", soft: "#4d4a74", mute: "#66638c" },
         brand: { DEFAULT: "#d42a5b", dark: "#a81b45", light: "#fde6ee" },
         marigold: { DEFAULT: "#ffb224", dark: "#e69500", light: "#fff1d1" },
         night: "#120f30",

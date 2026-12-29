@@ -32,8 +32,8 @@ export async function requireAdmin() {
   return { supabase, user };
 }
 
-/** Only allow same-site relative redirects after login. */
+/** Only allow same-site relative redirects after login. Browsers read "/\site.com" and "/<tab>/site.com" as another site. */
 export function safeNext(next: string | null | undefined, fallback = "/"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  if (!next || !/^\/(?!\/)[^\\\t\r\n]*$/.test(next)) return fallback;
   return next;
 }

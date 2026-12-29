@@ -48,7 +48,7 @@
     @apply btn border border-line bg-white text-ink hover:border-ink;
   }
   .btn-danger {
-    @apply btn border border-brand/40 bg-white text-brand hover:bg-brand-light;
+    @apply btn border border-brand/40 bg-white text-brand hover:bg-brand-light hover:text-brand-dark;
   }
   .input {
     @apply min-h-[44px] w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-ink-mute
@@ -168,8 +168,18 @@
   -webkit-mask-image: linear-gradient(#000 82%, transparent);
   mask-image: linear-gradient(#000 82%, transparent);
 }
-/* Nepali vowel signs rise above the letters; give the headline mask room for them. */
-html[lang="ne"] .studio h1 { line-height: 1.4; }
+.studio-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; color: #171638; font-size: clamp(0.6875rem, 0.62rem + 0.25vw, 0.8125rem); font-weight: 700; letter-spacing: 0.2em; line-height: 1.3; text-transform: uppercase; }
+.studio-eyebrow::before { content: ""; flex: none; width: 2rem; height: 2px; border-radius: 2px; background: #d9235c; }
+.studio-title { --title: clamp(2.25rem, 11.8vw, 3.9rem); color: #171638; font-family: theme("fontFamily.sans"); font-size: var(--title); font-weight: 850; letter-spacing: -0.045em; line-height: 0.98; }
+.studio-title > span:not(.studio-accent) { display: block; white-space: nowrap; }
+.studio-accent { display: block; margin-top: 0.4em; color: #d9235c; font-size: clamp(1.4rem, 7.1vw, 2.3rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+.studio-cta { margin-top: 1.375rem; padding: 0.75rem 2rem; background: #171638; color: #fff; font-size: 1rem; font-weight: 700; transition: background-color 0.3s, transform 0.3s, box-shadow 0.3s; }
+.studio-cta:hover { background: #d9235c; box-shadow: 0 14px 28px -12px rgb(217 35 92 / 0.6); transform: translateY(-2px); }
+.studio-cta:active { transform: none; }
+/* Nepali vowel signs rise above the letters, and its letters must stay joined. */
+html[lang="ne"] .studio-title { font-size: calc(var(--title) * 0.8); letter-spacing: 0; line-height: 1.35; }
+html[lang="ne"] .studio-accent { margin-top: 0.1em; font-size: clamp(1.05rem, 5.4vw, 1.7rem); letter-spacing: 0; line-height: 1.4; }
+html[lang="ne"] .studio-eyebrow { letter-spacing: 0.02em; }
 /* On phones and tablets the models and the rail fit on one screen, so the outfit change is always in view. */
 .studio-stage { position: relative; height: 28rem; }
 .studio-floor { position: absolute; inset: 0; }
@@ -212,6 +222,47 @@ html[lang="ne"] .studio h1 { line-height: 1.4; }
 .studio-words { text-shadow: 0 0 10px rgb(255 250 246 / 0.95), 0 0 3px rgb(255 250 246 / 0.9); }
 .studio-words a[class*="btn"], .studio-words button[class*="chip"] { text-shadow: none; }
 .studio-words .text-ink-soft { color: #1a1740; }
+
+/* ── Navbar: floating glass ─────────────────────────────────────────── */
+/* On the home page the studio photo carries on behind the bar; everything in the studio stays where it was. */
+.site-nav.is-home { margin-bottom: -4rem; }
+.site-nav.is-home + main .studio { padding-top: 4rem; }
+.glass-bar {
+  border: 1px solid rgb(255 255 255 / 0.65);
+  background: linear-gradient(rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.42));
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 0 0 1px rgb(26 23 64 / 0.05), 0 14px 34px -16px rgb(18 15 48 / 0.5);
+  transition: background-color 0.3s;
+}
+.glass-bar.is-solid { background-color: rgb(255 255 255 / 0.6); }
+.glass-menu { animation: glass-menu 0.22s ease-out; }
+@keyframes glass-menu { from { transform: translateY(-8px); } }
+.glass-link { position: relative; display: inline-flex; min-height: 44px; align-items: center; gap: 0.375rem; padding: 0 0.875rem; border-radius: 999px; white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
+.glass-link::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 2px; border-radius: 2px; background: #d42a5b; transform: scaleX(0); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+/* The page you are on. AI Fashion is marked while the studio is in try-on. */
+[aria-current="page"]:is(.glass-link, .glass-icon), body:has(.studio-haze.is-trying) .glass-link.is-ai { background: rgb(255 255 255 / 0.75); }
+.glass-link[aria-current="page"]::after, body:has(.studio-haze.is-trying) .glass-link.is-ai::after { transform: scaleX(1); }
+.glass-icon { transition: background-color 0.2s, color 0.2s, transform 0.2s; }
+.glass-icon:active { transform: scale(0.94); }
+@media (hover: hover) {
+  .glass-link:hover, .glass-icon:hover { background: rgb(255 255 255 / 0.75); color: #a81b45; }
+  .glass-link:hover::after { transform: scaleX(1); }
+}
+.glass-search { width: 100%; min-height: 44px; padding: 0 0.625rem 0 2.5rem; border: 1px solid rgb(26 23 64 / 0.12); border-radius: 999px; background: rgb(255 255 255 / 0.6); transition: background-color 0.2s, border-color 0.2s; }
+.glass-search::placeholder { color: #4d4a74; }
+.glass-search:focus { border-color: #1a1740; background: #fff; outline: none; box-shadow: 0 0 0 3px rgb(26 23 64 / 0.1); }
+.glass-count { animation: sticker-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* The banner of a profile without its own cover picture. */
+.profile-cover { background: radial-gradient(30rem 18rem at 85% 0, #f7a8c0, transparent 70%), radial-gradient(34rem 20rem at 10% 110%, #8f86e8, transparent 70%), linear-gradient(120deg, #2a2560, #6d4a93 55%, #c76a92); }
+
+/* ── AI Fashion page ────────────────────────────────────────────────── */
+.ai-page { background: radial-gradient(48rem 30rem at 92% -4rem, #fde6ee, transparent 70%), radial-gradient(44rem 32rem at 0 14rem, #e2def6, transparent 70%); }
+.ai-glass { border: 1px solid rgb(255 255 255 / 0.9); background: rgb(255 255 255 / 0.72); box-shadow: 0 0 0 1px rgb(26 23 64 / 0.05), 0 18px 44px -24px rgb(18 15 48 / 0.35); }
+.ai-cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); }
+.ai-thinking { animation: ai-thinking 1.2s ease-in-out infinite alternate; }
+@keyframes ai-thinking { from { opacity: 0.45; transform: scale(0.85) rotate(-10deg); } to { opacity: 1; transform: scale(1.1) rotate(10deg); } }
 
 /* Clothes rail. The bar runs in from the left edge of the screen; garments pivot at their hooks. */
 .rail { position: relative; margin: 0.75rem -1rem 0; }
@@ -274,6 +325,8 @@ html[lang="ne"] .studio h1 { line-height: 1.4; }
 
 @media (min-width: 1024px) {
   .studio-stage { position: absolute; inset: 0; height: auto; }
+  .site-nav.is-home + main .studio-stage { top: 4rem; }
+  .site-nav nav .glass-link { padding: 0 clamp(0.5rem, 5vw - 2.75rem, 0.875rem); }
   .studio-backdrop { height: 100%; -webkit-mask-image: none; mask-image: none; }
   .studio-room { object-position: 50% 55%; }
   .studio-haze {
@@ -284,6 +337,12 @@ html[lang="ne"] .studio h1 { line-height: 1.4; }
   }
   /* Try-on has more small text, so the veil is a little thicker there. */
   .studio-haze.is-trying { background: linear-gradient(to right, rgb(255 250 246 / 0.84) 50%, rgb(255 250 246 / 0.6) 72%, transparent); }
+  .studio-eyebrow { margin-bottom: 0.5rem; }
+  .studio-title { --title: clamp(2.75rem, 4.2vw, 3.9rem); line-height: 0.95; }
+  .studio-accent { margin-top: 0.3em; }
+  .studio-cta { margin-top: 1.125rem; }
+  .studio-accent { font-size: clamp(1.6rem, 2.6vw, 2.25rem); }
+  html[lang="ne"] .studio-accent { font-size: clamp(1.2rem, 1.9vw, 1.6rem); }
   .studio-floor { left: 40%; }
   .studio-doors { left: 40%; bottom: 1.25rem; }
   .studio-frames { inset: 1.75rem 1.5rem 6rem 3.5rem; gap: 1.25rem; }

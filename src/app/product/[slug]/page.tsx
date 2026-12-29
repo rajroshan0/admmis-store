@@ -109,7 +109,7 @@ export default async function ProductPage({ params, searchParams }: {
             {product.compare_at_price && product.compare_at_price > product.price && (
               <>
                 <span className="text-lg text-ink-mute line-through">{formatNPR(product.compare_at_price)}</span>
-                <span className="rounded-full bg-brand-light px-2.5 py-0.5 text-sm font-semibold text-brand">
+                <span className="rounded-full bg-brand-light px-2.5 py-0.5 text-sm font-semibold text-brand-dark">
                   {t("product.off", { n: off })}
                 </span>
               </>

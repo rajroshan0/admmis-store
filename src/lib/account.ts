@@ -1,4 +1,6 @@
 import "server-only";
+import { STYLES } from "@/lib/aiFashion";
+import { WHO, type ProfileDetails, type StylePreferences } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import { getProducts, totalStock } from "@/lib/data";
 import type { OrderItem, OrderStatus, PaymentStatus, Product } from "@/shared/types";
@@ -41,6 +43,32 @@ export async function getAccount(userId: string): Promise<Account> {
     avatarUrl: signed?.data?.signedUrl ?? null,
     canSaveAll: !!profile && "avatar_path" in profile && "address" in profile,
   };
+}
+
+/** Null until migrations/010_profile_page.sql has been run: the page then leaves these parts out. */
+export async function getProfileDetails(userId: string): Promise<ProfileDetails | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profile_details").select("*").eq("user_id", userId).maybeSingle();
+  if (error) return null;
+  const coverPath: string | null = data?.cover_path ?? null;
+  const signed = coverPath ? await supabase.storage.from(PROFILE_BUCKET).createSignedUrl(coverPath, 3600) : null;
+  return {
+    coverPath,
+    coverUrl: signed?.data?.signedUrl ?? null,
+    username: data?.username ?? "",
+    about: data?.about ?? "",
+    birthDate: data?.birth_date ?? "",
+    styles: STYLES.filter((s) => data?.styles?.includes(s)),
+    shoppingFor: data?.shopping_for ?? null,
+    personalize: data?.personalize ?? true,
+  };
+}
+
+/** What AI Fashion may know about the customer's taste. Null when they said no, or chose nothing. */
+export async function getStylePreferences(userId: string): Promise<StylePreferences | null> {
+  const details = await getProfileDetails(userId);
+  if (!details?.personalize || (details.styles.length === 0 && !details.shoppingFor)) return null;
+  return { styles: details.styles, who: details.shoppingFor ? WHO[details.shoppingFor] : null };
 }
 
 export interface Purchase extends OrderItem {

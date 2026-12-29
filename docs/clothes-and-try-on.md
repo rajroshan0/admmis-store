@@ -48,14 +48,32 @@ Set `PERSONAL_TRYON_ENABLED=false` to hide the section again.
 
 Customer photos and finished pictures are in the private `personal-tryon` bucket, never in `public/`.
 
+## AI Fashion
+The page `/ai-fashion`: a stylist to chat with, and "Create my look" with the customer's own photo.
+It only suggests products that are active and in stock. Prices, names and stock always come from the shop.
+
+1. Back up the database, then run `supabase/migrations/009_ai_fashion.sql` in the Supabase SQL editor.
+2. At anyaigc.ai, allow the model `gemini-3.5-flash-lite` on your key (or make a second key for it and set
+   `ANYAIGC_CHAT_API_KEY`).
+3. Set `AI_FASHION_ENABLED=true` on the server and restart.
+4. Ask one question with your own account before telling customers.
+
+Until then the AI Fashion menu item opens the studio's try-on on the live site.
+Daily limits are in `.env.example`. Set `AI_FASHION_ENABLED=false` to hide the page again. Texts: `src/lib/aiFashionCopy.ts`.
+
 ## Account page
 Run `supabase/migrations/005_account_profile.sql` to let customers save a profile photo and delivery address.
-Page: `src/app/account/page.tsx`. Texts: `src/lib/accountCopy.ts`.
+Then back up and run `supabase/migrations/010_profile_page.sql` for the cover picture, username, about me, date of birth and style choices.
+Until then the page works without those parts. The details are in their own table, which only the customer can read, not shop admins.
+Page: `src/app/account/page.tsx`, parts in `src/components/account/`. Texts: `src/lib/profileCopy.ts` and `src/lib/accountCopy.ts`.
+
+"Tap to detect location" uses OpenStreetMap's free address service (`src/app/api/locate/route.ts`), at most one request a second for the
+whole shop. It needs no key. For a very busy shop, change to a paid address service there.
 
 | Private or public | Supabase folder | What is in it |
 | --- | --- | --- |
 | Public | `product-images` | product photos |
-| Private | `profile-images` | customers' profile photos |
+| Private | `profile-images` | customers' profile photos and covers |
 | Private | `personal-tryon` | try-on photos and finished pictures |
 
 ## Background of try-on pictures

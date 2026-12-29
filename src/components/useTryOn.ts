@@ -10,11 +10,13 @@ export interface Look {
   items: TryOnItem[];
   status: string;
   imageUrl: string | null;
+  liked?: boolean;
 }
 interface Account {
   photos: Partial<Record<PhotoSlot, string | null>>;
   looks: Look[];
   remaining: number;
+  limit: number;
 }
 export interface TryOnRequest {
   subject: TryOnSubject;
@@ -33,8 +35,8 @@ async function call<T>(path = "", init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-/** The signed-in customer's photos, pictures and daily allowance. Loads once `active` is true. */
-export function useTryOn(active: boolean, labels: TryOnCopy) {
+/** The signed-in customer's photos, pictures and daily allowance. Loads once `active` is true. AI Fashion has its own allowance. */
+export function useTryOn(active: boolean, labels: TryOnCopy, source: "studio" | "ai_fashion" = "studio") {
   const [account, setAccount] = useState<Account | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState<"" | "photo" | "picture">("");
@@ -49,9 +51,9 @@ export function useTryOn(active: boolean, labels: TryOnCopy) {
   }, [labels]);
 
   const refresh = useCallback(async () => {
-    const next = await call<Account>();
+    const next = await call<Account>(`?source=${source}`);
     if (alive.current) setAccount(next);
-  }, []);
+  }, [source]);
 
   useEffect(() => {
     alive.current = true;
@@ -101,7 +103,7 @@ export function useTryOn(active: boolean, labels: TryOnCopy) {
       const { jobId } = await call<{ jobId: string }>("", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...request, idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({ ...request, source, idempotencyKey: crypto.randomUUID() }),
       });
       for (let i = 0; i < 120 && alive.current; i++) {
         await new Promise((resolve) => setTimeout(resolve, 2500));

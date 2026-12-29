@@ -83,8 +83,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <>
       <StudioHero
         title={t("home.hero_title")}
-        sub={t("home.hero_sub")}
-        cta={t("home.hero_cta")}
+        eyebrow={t("home.hero_eyebrow")}
+        accent={t("home.hero_accent")}
+        cta={t("home.hero_explore")}
         garments={garments}
         labels={studioCopy(lang)}
         shopHref={{ woman: categoryHref("women"), man: categoryHref("men"), couple: offer.href }}

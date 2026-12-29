@@ -33,6 +33,12 @@ export const SearchIcon = (p: P) => (
     <path d="m20 20-4.2-4.2" />
   </svg>
 );
+export const SparkleIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M10 4.5 12 10l5.5 2-5.5 2-2 5.5L8 14l-5.5-2L8 10l2-5.5Z" />
+    <path d="M18.5 3v4M16.5 5h4" />
+  </svg>
+);
 export const MenuIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 7h16M4 12h16M4 17h16" />

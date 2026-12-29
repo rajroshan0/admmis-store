@@ -122,6 +122,7 @@ function tryOnPrompt(subject: TryOnSubject, people: number, garments: TryOnProdu
       : "Show only the one person from the PERSON image.",
     "Everyone shown is an adult. If anyone in a PERSON image looks under 18, do not create a picture.",
     ...garments.map((g, i) => `Dress ${wearer(g)} in GARMENT ${i + 1}. Its colour is "${colour(g.color)}"; if its photos show another colour, recolour only that garment.`),
+    !couple && garments.length > 1 ? "The person wears both garments together, layered naturally." : "",
     couple && garments.length === 1 ? "The other person keeps their own clothes." : "",
     couple ? "If it is unclear who a garment is for, use the order of the people from left to right." : "",
     `FACE, the most important rule: ${couple ? "each person" : "the person"} must be instantly recognisable as the same real individual in the PERSON image${people > 1 ? "s" : ""}. Copy the face exactly: face shape, forehead, eyebrows, eyes, nose, lips, jaw, chin, skin tone, moles, bindi, nose ring, facial hair, glasses, hairline and hairstyle. Do not beautify, slim, smooth, lighten, make younger or replace the face with a similar-looking one. Keep the same expression and natural skin texture, in sharp focus.`,
@@ -152,9 +153,8 @@ export async function getProviderImageResponse(subject: TryOnSubject, people: Tr
   ], "3:4");
 }
 
-/** Sends one request to the AI provider and returns the picture. Each successful call costs money. */
-export async function generateImage(parts: Part[], aspectRatio: string): Promise<TryOnImage> {
-  const apiKey = process.env.ANYAIGC_API_KEY;
+/** Sends one request to the AI provider. Each successful call costs money. */
+export async function callProvider<T>(apiKey: string | undefined, model: string, body: object, timeout: number): Promise<T> {
   if (!apiKey || apiKey === "YOUR_EXISTING_API_KEY") throw new Error("provider_not_configured");
   const baseUrl = (process.env.ANYAIGC_BASE_URL || "https://anyaigc.ai").replace(/\/+$/, "");
   let base: URL;
@@ -162,26 +162,29 @@ export async function generateImage(parts: Part[], aspectRatio: string): Promise
   if (base.protocol !== "https:" || base.host !== "anyaigc.ai" || base.pathname !== "/") {
     throw new Error("provider_not_configured");
   }
-  const model = process.env.ANYAIGC_MODEL || "gemini-nano-banana-3";
-  const imageSize = process.env.TRYON_IMAGE_SIZE === "2K" ? "2K" : "1K";
-
   const response = await fetch(`${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio, imageSize } },
-    }),
-    signal: AbortSignal.timeout(300_000),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
     cache: "no-store",
   });
   if (!response.ok) {
     // Keep provider response bodies out of logs because they may echo user prompt data.
     throw new Error(`provider_http_${response.status}`);
   }
-  const payload = await response.json() as {
+  return await response.json() as T;
+}
+
+/** Asks the AI provider for a picture. */
+export async function generateImage(parts: Part[], aspectRatio: string): Promise<TryOnImage> {
+  const imageSize = process.env.TRYON_IMAGE_SIZE === "2K" ? "2K" : "1K";
+  const payload = await callProvider<{
     candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } }>;
-  };
+  }>(process.env.ANYAIGC_API_KEY, process.env.ANYAIGC_MODEL || "gemini-nano-banana-3", {
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio, imageSize } },
+  }, 300_000);
   const output = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
   if (!output?.data || !output.mimeType || !isAllowedImageType(output.mimeType)) throw new Error("provider_image_missing");
   const data = Buffer.from(output.data, "base64");

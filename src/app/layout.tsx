@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import { CartProvider } from "@/components/CartProvider";
 import { LangProvider } from "@/components/LangProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import { isAiFashionShown } from "@/lib/aiFashionServer";
 import { getLang } from "@/lib/lang";
 import { site } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -51,8 +52,8 @@ async function loadHeaderUser(): Promise<HeaderUser | null> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return null;
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    return { email: user.email ?? null, isAdmin: profile?.role === "admin" };
+    const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    return { isAdmin: profile?.role === "admin", avatarPath: profile?.avatar_path ?? null };
   } catch {
     return null; // Supabase not configured yet, or temporarily unreachable
   }
@@ -73,7 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             >
               Skip to content
             </a>
-            <Header user={user} storeName={site.name} />
+            <Header user={user} storeName={site.name} aiFashion={isAiFashionShown()} />
             <main id="main">{children}</main>
             <Footer lang={lang} />
             <ServiceWorkerRegister />

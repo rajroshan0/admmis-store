@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { aiFashionLimits, isAiFashionEnabled } from "@/lib/aiFashionServer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   CONSENT_VERSION,
@@ -27,9 +28,11 @@ const requestSchema = z.object({
   items: z.array(z.object({ productId: z.string().uuid(), color: z.string().trim().min(1).max(80) })).min(1).max(2),
   consent: z.boolean(),
   idempotencyKey: z.string().uuid(),
+  /** The page that asks. AI Fashion has its own daily limit, and one person can wear two pieces there. */
+  source: z.enum(["studio", "ai_fashion"]).default("studio"),
 })
   .refine((value) => !value.ownPhoto || value.consent, { path: ["consent"] })
-  .refine((value) => value.subject === "couple" || value.items.length === 1, { path: ["items"] });
+  .refine((value) => value.subject === "couple" || value.source === "ai_fashion" || value.items.length === 1, { path: ["items"] });
 
 function safeFailureCode(error: unknown) {
   const value = error instanceof Error ? error.message : "generation_failed";
@@ -81,13 +84,18 @@ async function processTryOn(jobId: string, userId: string, quotaDay: string) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!isPersonalTryOnEnabled()) return NextResponse.json({ enabled: false });
   const user = await getUserForRequest();
   if (!user) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const admin = createAdminClient();
   const day = quotaDayInKathmandu();
-  const { userLimit } = tryOnLimits();
+  const source = new URL(request.url).searchParams.get("source") === "ai_fashion" ? "ai_fashion" : "studio";
+  // Before 009_ai_fashion.sql has run there is one kind of picture and no hearts.
+  const separate = isAiFashionEnabled();
+  const userLimit = separate && source === "ai_fashion" ? aiFashionLimits().pictures : tryOnLimits().userLimit;
+  const counted = admin.from("personal_tryon_jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id)
+    .eq("quota_day", day).in("status", ["reserved", "dispatching", "succeeded"]);
   const now = Date.now();
   await Promise.all([
     admin.from("personal_tryon_jobs").update({
@@ -101,10 +109,9 @@ export async function GET() {
   ]);
   const [{ data: photos, error: photosError }, { data: jobs, error: jobsError }, { count, error: countError }] = await Promise.all([
     admin.from("personal_tryon_photos").select("slot,photo_path").eq("user_id", user.id),
-    admin.from("personal_tryon_jobs").select("id,items,subject,status,result_path,created_at,deleted_at")
+    admin.from("personal_tryon_jobs").select("*")
       .eq("user_id", user.id).is("deleted_at", null).order("created_at", { ascending: false }).limit(12),
-    admin.from("personal_tryon_jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id)
-      .eq("quota_day", day).in("status", ["reserved", "dispatching", "succeeded"]),
+    separate ? counted.eq("source", source) : counted,
   ]);
   if (photosError || jobsError || countError) return NextResponse.json({ error: "tryon_unavailable" }, { status: 503 });
   const photoUrls = Object.fromEntries(await Promise.all(
@@ -116,6 +123,7 @@ export async function GET() {
     subject: job.subject,
     status: job.status,
     createdAt: job.created_at,
+    liked: job.liked === true,
     imageUrl: job.status === "succeeded" ? await signedPrivateImage(job.result_path) : null,
   })));
   return NextResponse.json({
@@ -139,7 +147,8 @@ export async function POST(request: Request) {
   try { payload = await request.json(); } catch { return NextResponse.json({ error: "invalid_request" }, { status: 400 }); }
   const parsed = requestSchema.safeParse(payload);
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
-  const { subject, ownPhoto, idempotencyKey } = parsed.data;
+  const { subject, ownPhoto, idempotencyKey, source } = parsed.data;
+  if (source === "ai_fashion" && !isAiFashionEnabled()) return NextResponse.json({ error: "feature_not_enabled" }, { status: 503 });
   const admin = createAdminClient();
   if (ownPhoto) {
     const { data: photo, error: photoError } = await admin.from("personal_tryon_photos").select("slot")
@@ -154,16 +163,18 @@ export async function POST(request: Request) {
     console.error("Personal try-on not started", { reason });
     return NextResponse.json({ error: reason }, { status: reason.includes("unavailable") ? 404 : 400 });
   }
-  // A couple's two pieces are one for her and one for him.
-  if (products.length === 2 && products[0].wearer === products[1].wearer) {
+  // A couple's two pieces are one for her and one for him. One person's two pieces are different ones.
+  if (products.length === 2 && (subject === "couple"
+    ? products[0].wearer === products[1].wearer
+    : products[0].wearer !== products[1].wearer || products[0].productId === products[1].productId)) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
   const items: TryOnItem[] = products.map((p) => ({
     productId: p.productId, slug: p.productSlug, name: p.productName, color: p.color, wearer: p.wearer,
   }));
   const day = quotaDayInKathmandu();
-  const { userLimit } = tryOnLimits();
-  const { data, error } = await admin.rpc("reserve_personal_tryon", {
+  const forAiFashion = source === "ai_fashion";
+  const { data, error } = await admin.rpc(forAiFashion ? "reserve_tryon_picture" : "reserve_personal_tryon", {
     p_user_id: user.id,
     p_subject: subject,
     p_own_photo: ownPhoto,
@@ -171,7 +182,8 @@ export async function POST(request: Request) {
     p_consent_version: ownPhoto ? CONSENT_VERSION : "none",
     p_idempotency_key: idempotencyKey,
     p_quota_day: day,
-    p_user_limit: userLimit,
+    p_user_limit: forAiFashion ? aiFashionLimits().pictures : tryOnLimits().userLimit,
+    ...(forAiFashion && { p_source: source }),
   });
   if (error || !data?.job_id) {
     const code = error?.message.includes("personal_tryon_daily_limit") ? "daily_limit_reached"

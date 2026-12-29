@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAiFashionEnabled } from "@/lib/aiFashionServer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserForRequest, signedPrivateImage, PRIVATE_TRYON_BUCKET, isPersonalTryOnEnabled } from "@/lib/personalTryonServer";
 
@@ -38,6 +39,19 @@ export async function GET(_request: Request, { params }: Context) {
     failureCode: job.failure_code,
     imageUrl: job.status === "succeeded" ? await signedPrivateImage(job.result_path) : null,
   });
+}
+
+/** The customer's heart on one of their own pictures. */
+export async function PATCH(request: Request, { params }: Context) {
+  if (!isAiFashionEnabled()) return NextResponse.json({ error: "feature_not_enabled" }, { status: 503 });
+  const user = await getUserForRequest();
+  if (!user) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+  const body = await request.json().catch(() => null);
+  if (typeof body?.liked !== "boolean") return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+  const { data, error } = await createAdminClient().from("personal_tryon_jobs").update({ liked: body.liked })
+    .eq("id", (await params).id).eq("user_id", user.id).eq("status", "succeeded").is("deleted_at", null).select("id");
+  if (error) return NextResponse.json({ error: "tryon_unavailable" }, { status: 503 });
+  return data.length > 0 ? NextResponse.json({ liked: body.liked }) : NextResponse.json({ error: "not_found" }, { status: 404 });
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
