@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import StaffSwitch from "@/components/admin/StaffSwitch";
 import Notes, { type Note } from "@/components/admin/Notes";
 import { getTeam } from "@/lib/admin";
 import { isSale, showDate } from "@/lib/adminShared";
@@ -13,11 +14,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase } = await requireAdmin();
-  const [{ data: profile }, { data }, { data: notes }, team] = await Promise.all([
+  const [{ data: profile }, { data }, { data: notes }, team, staff] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
     supabase.from("orders").select("*, order_items(*)").eq("user_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("admin_notes").select("id, body, author, created_at").eq("customer_id", id).order("created_at"),
     getTeam(supabase),
+    supabase.from("shop_staff").select("user_id").eq("user_id", id).maybeSingle(),
   ]);
   if (!profile) notFound();
   const orders = (data ?? []) as unknown as Order[];
@@ -42,6 +44,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </p>
         )}
       </div>
+      {/* Left out until 012_shop_sales.sql has been run. Admins can always sell. */}
+      {!staff.error && profile.role !== "admin" && <StaffSwitch key={String(Boolean(staff.data))} userId={id} on={Boolean(staff.data)} />}
       <Notes about={{ customer_id: id }} notes={(notes ?? []) as Note[]} team={team} />
       <section>
         <h2 className="mb-2 text-lg font-semibold">Orders</h2>

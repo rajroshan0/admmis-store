@@ -373,3 +373,16 @@ html[lang="ne"] .studio-eyebrow { letter-spacing: 0.02em; }
   .group:hover > div > .card-second { display: block; animation: card-second 0.35s ease-out; }
 }
 @keyframes card-second { from { opacity: 0; } }
+
+/* Price labels: hidden on screen, and the only thing on the paper when labels are printed. */
+.label-sheet { display: none; }
+@media print {
+  body:has(> .label-sheet) { background: #fff; }
+  body:has(> .label-sheet) > *:not(.label-sheet) { display: none !important; }
+  .label-sheet { display: block; }
+  .label-sheet.is-roll > * { break-after: page; }
+  .label-sheet.is-roll > *:last-child { break-after: auto; }
+  .label-sheet.is-paper { display: flex; flex-wrap: wrap; gap: 3mm; }
+  .label-sheet.is-paper > * { outline: 0.2mm dashed #999; break-inside: avoid; }
+}
+.price-label { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; background: #fff; color: #000; line-height: 1.15; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

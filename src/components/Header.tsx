@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/client";
 
 export interface HeaderUser {
   isAdmin: boolean;
+  /** May use the Sell page. */
+  isStaff: boolean;
   /** Where the profile photo is stored. The photo itself is private to the customer. */
   avatarPath: string | null;
 }
@@ -73,6 +75,7 @@ export default function Header({ user, storeName, aiFashion }: {
     { href: "/shop", label: t("nav.shop"), current: here("/shop", "/product") },
     { href: aiFashion ? "/ai-fashion" : "/?try=couple", label: t("nav.ai"), ai: true, current: here("/ai-fashion") },
     { href: "/app", label: t("nav.app"), current: here("/app") },
+    ...(user?.isStaff && !user.isAdmin ? [{ href: "/sell", label: t("nav.sell"), current: here("/sell") }] : []),
     ...(user?.isAdmin ? [{ href: "/admin", label: t("nav.admin"), current: here("/admin") }] : []),
   ];
 

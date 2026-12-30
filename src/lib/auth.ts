@@ -32,6 +32,19 @@ export async function requireAdmin() {
   return { supabase, user };
 }
 
+/** Admins and shop staff. Staff can reach the Sell page only. */
+export async function requireStaff() {
+  const user = await requireUser("/sell");
+  const supabase = await createClient();
+  const [{ data: profile }, { data: staff }] = await Promise.all([
+    supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+    supabase.from("shop_staff").select("user_id").eq("user_id", user.id).maybeSingle(),
+  ]);
+  const isAdmin = profile?.role === "admin";
+  if (!isAdmin && !staff) notFound();
+  return { supabase, user, isAdmin };
+}
+
 /** Only allow same-site relative redirects after login. Browsers read "/\site.com" and "/<tab>/site.com" as another site. */
 export function safeNext(next: string | null | undefined, fallback = "/"): string {
   if (!next || !/^\/(?!\/)[^\\\t\r\n]*$/.test(next)) return fallback;

@@ -99,7 +99,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <PageTitle title="Reports">
+      <PageTitle title="Reports" sub="Website orders only. Sales made in the shop are under Shop sales.">
         <a href={`/admin/reports/export?days=${days}`} className="btn-ghost">Download for Excel</a>
       </PageTitle>
       <div className="mb-5 flex flex-wrap gap-2">

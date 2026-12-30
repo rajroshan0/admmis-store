@@ -69,7 +69,7 @@ export default async function AdminOverview() {
   const stats = [1, 7, 30].map((days) => {
     const list = since(days);
     return {
-      label: days === 1 ? "Sales today" : `Sales in ${days} days`,
+      label: days === 1 ? "Online sales today" : `Online, ${days} days`,
       value: formatNPR(list.reduce((sum, o) => sum + o.total, 0)),
       orders: list.length,
     };

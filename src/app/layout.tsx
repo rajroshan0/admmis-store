@@ -52,8 +52,11 @@ async function loadHeaderUser(): Promise<HeaderUser | null> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return null;
-    const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-    return { isAdmin: profile?.role === "admin", avatarPath: profile?.avatar_path ?? null };
+    const [{ data: profile }, { data: staff }] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+      supabase.from("shop_staff").select("user_id").eq("user_id", user.id).maybeSingle(),
+    ]);
+    return { isAdmin: profile?.role === "admin", isStaff: Boolean(staff), avatarPath: profile?.avatar_path ?? null };
   } catch {
     return null; // Supabase not configured yet, or temporarily unreachable
   }

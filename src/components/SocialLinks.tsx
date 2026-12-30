@@ -1,7 +1,8 @@
 import { social } from "@/lib/shop";
+import { SOCIAL_PATHS } from "@/lib/socialIcons";
 
 const ICONS: Record<keyof typeof social, { name: string; icon: React.ReactNode }> = {
-  facebook: { name: "Facebook", icon: <path fill="currentColor" d="M13.6 21v-7.8h2.6l.4-3h-3V8.3c0-.9.3-1.5 1.5-1.5h1.6V4.1c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3.1Z" /> },
+  facebook: { name: "Facebook", icon: <path fill="currentColor" d={SOCIAL_PATHS.facebook} /> },
   instagram: {
     name: "Instagram",
     icon: (
@@ -12,8 +13,8 @@ const ICONS: Record<keyof typeof social, { name: string; icon: React.ReactNode }
       </g>
     ),
   },
-  tiktok: { name: "TikTok", icon: <path fill="currentColor" d="M16.1 3.5h-3v11.9a2.4 2.4 0 1 1-2.4-2.4c.3 0 .5 0 .7.1V10a5.5 5.5 0 1 0 4.7 5.4V9.300a6.9 6.9 0 0 0 4 1.300v-3a4 4 0 0 1-4-4.100Z" /> },
-  youtube: { name: "YouTube", icon: <path fill="currentColor" fillRule="evenodd" d="M5.5 5.800h13A2.7 2.7 0 0 1 21.2 8.500v7a2.7 2.7 0 0 1-2.7 2.700h-13a2.7 2.7 0 0 1-2.7-2.700v-7a2.7 2.7 0 0 1 2.7-2.700ZM10.2 9v6l5-3-5-3Z" /> },
+  tiktok: { name: "TikTok", icon: <path fill="currentColor" d={SOCIAL_PATHS.tiktok} /> },
+  youtube: { name: "YouTube", icon: <path fill="currentColor" fillRule="evenodd" d={SOCIAL_PATHS.youtube} /> },
   whatsapp: {
     name: "WhatsApp",
     icon: (

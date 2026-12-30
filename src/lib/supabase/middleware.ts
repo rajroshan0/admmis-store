@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/checkout", "/orders", "/account", "/admin"];
+const PROTECTED_PREFIXES = ["/checkout", "/orders", "/account", "/admin", "/sell"];
 
 /** Refreshes the Supabase session cookie and gates pages that need a login. */
 export async function updateSession(request: NextRequest) {

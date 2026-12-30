@@ -3,12 +3,14 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
 ];
 
 const nextConfig = {
   output: "standalone",
+  // The PDF bill reads its fonts while the shop is running, so they must go along to the server.
+  outputFileTracingIncludes: { "/r/[key]/pdf": ["./src/assets/bill/*.ttf"] },
   poweredByHeader: false,
   reactStrictMode: true,
   // Pictures are sent as they are. Converting them on the fly took a small server up to a minute each.

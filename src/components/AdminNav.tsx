@@ -11,7 +11,10 @@ const GROUPS: { title: string | null; links: { href: string; label: string; coun
   {
     title: "Selling",
     links: [
-      { href: "/admin/orders", label: "Orders", count: "orders" },
+      { href: "/sell", label: "Sell in the shop" },
+      { href: "/admin/shop-sales", label: "Shop sales" },
+      { href: "/admin/scan", label: "Scan a label" },
+      { href: "/admin/orders", label: "Online orders", count: "orders" },
       { href: "/admin/customers", label: "Customers" },
       { href: "/admin/reviews", label: "Reviews", count: "reviews" },
       { href: "/admin/promos", label: "Promo codes" },
@@ -22,6 +25,7 @@ const GROUPS: { title: string | null; links: { href: string; label: string; coun
     links: [
       { href: "/admin/products", label: "Products" },
       { href: "/admin/stock", label: "Stock and prices" },
+      { href: "/admin/labels", label: "Price labels" },
     ],
   },
   {
