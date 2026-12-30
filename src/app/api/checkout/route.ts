@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { esewaReady, prepareEsewaPayment } from "@/lib/esewa";
+import { alertNewOrder } from "@/lib/orderAlert";
 import { isValidNepalMobile } from "@/shared/format";
 
 export const dynamic = "force-dynamic";
@@ -107,5 +108,6 @@ export async function POST(request: Request) {
     });
   }
 
+  alertNewOrder(order.id);
   return NextResponse.json({ orderId: order.id, orderNumber: order.order_number, esewa: null });
 }

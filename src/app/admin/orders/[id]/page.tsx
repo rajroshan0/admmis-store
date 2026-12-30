@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminOrderControls from "@/components/AdminOrderControls";
+import NeedsCodes from "@/components/admin/NeedsCodes";
 import Notes, { type Note } from "@/components/admin/Notes";
 import Tracking from "@/components/admin/Tracking";
+import ReturnForm from "@/components/returns/ReturnForm";
+import ReturnList from "@/components/returns/ReturnList";
 import { getTeam } from "@/lib/admin";
 import { settleQuietly } from "@/lib/payments";
+import { otherPieces, piecesLeft, returnsOf } from "@/lib/returns";
+import { returnsCopy } from "@/lib/returnsCopy";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order } from "@/shared/types";
@@ -26,6 +31,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
     getTeam(supabase),
     supabase.from("payment_attempts").select("paid_ref").eq("order_id", id).not("paid_ref", "is", null),
   ]);
+  const { list: returns, missing } = await returnsOf(supabase, { order_id: id });
+  const words = returnsCopy("en");
+  const items = o.order_items ?? [];
+  const lines = items.map((i) => ({ id: i.id, name: i.name, size: i.size, color: i.color, left: piecesLeft(returns, i) })).filter((l) => l.left > 0);
+  const arrived = o.status === "delivered" && ["paid", "refunded"].includes(o.payment_status);
+  const pieces = arrived && !missing ? await otherPieces(supabase, items.map((i) => i.product_id)) : [];
   const paidTwice = (payments ?? []).length > 1;
   const needsRefund = o.status === "cancelled" && o.payment_status === "paid";
 
@@ -71,6 +82,15 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Total</span><span>{formatNPR(o.total)}</span></div>
         </div>
       </section>
+
+      {o.status === "delivered" && (
+        <div>
+          {missing ? <NeedsCodes file="013_returns.sql" what="It adds returns and exchanges." />
+            : !arrived ? <p className="text-sm text-ink-soft">For a return or exchange, first set the payment to <b>paid</b>.</p>
+              : lines.length > 0 && <ReturnForm key={returns.length} of={{ order: id }} lines={lines} pieces={pieces} deliveryFee={returns.some((r) => r.delivery > 0) ? 0 : o.shipping_fee} words={words} />}
+          <ReturnList list={returns} words={words} admin />
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <section className="card p-4 text-sm">

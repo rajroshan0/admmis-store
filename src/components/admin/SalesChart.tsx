@@ -29,7 +29,7 @@ export default function SalesChart({ bars, title }: { bars: Bar[]; title: string
       <div className="flex min-h-[2.75rem] flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-semibold">{title}</h2>
         <p aria-live="polite" className="text-sm text-ink-soft">
-          {shown ? <><b className="text-base text-ink">{formatNPR(shown.total)}</b> {shown.label}, {shown.orders} {shown.orders === 1 ? "order" : "orders"}</> : "Point at or tap a bar"}
+          {shown ? <><b className="text-base text-ink">{formatNPR(shown.total)}</b> {shown.label}, {shown.orders} {shown.orders === 1 ? "sale" : "sales"}</> : "Point at or tap a bar"}
         </p>
       </div>
       <div className="flex gap-3">
@@ -43,7 +43,7 @@ export default function SalesChart({ bars, title }: { bars: Bar[]; title: string
               <button
                 key={b.label}
                 type="button"
-                aria-label={`${b.label}: ${formatNPR(b.total)}, ${b.orders} ${b.orders === 1 ? "order" : "orders"}`}
+                aria-label={`${b.label}: ${formatNPR(b.total)}, ${b.orders} ${b.orders === 1 ? "sale" : "sales"}`}
                 onPointerEnter={() => setActive(i)}
                 onFocus={() => setActive(i)}
                 onClick={() => setActive(i)}
@@ -54,14 +54,14 @@ export default function SalesChart({ bars, title }: { bars: Bar[]; title: string
             ))}
           </div>
           <div aria-hidden="true" className="relative mt-2 flex text-xs text-ink-soft">
-            {bars.map((b, i) => <span key={b.label} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">{i % every === 0 ? b.short : ""}</span>)}
+            {bars.map((b, i) => <span key={b.label} className={`flex min-w-0 flex-1 whitespace-nowrap ${i === bars.length - 1 ? "justify-end" : "justify-center"}`}>{i % every === 0 ? b.short : ""}</span>)}
           </div>
         </div>
       </div>
       <details className="mt-3 text-sm">
         <summary className="flex min-h-[44px] cursor-pointer items-center font-medium">See the numbers as a list</summary>
         <table className="w-full max-w-md text-left">
-          <thead><tr className="text-ink-soft"><th className="py-1 font-medium">When</th><th className="py-1 text-right font-medium">Orders</th><th className="py-1 text-right font-medium">Sales</th></tr></thead>
+          <thead><tr className="text-ink-soft"><th className="py-1 font-medium">When</th><th className="py-1 text-right font-medium">Sales</th><th className="py-1 text-right font-medium">Amount</th></tr></thead>
           <tbody className="tabular-nums">{bars.filter((b) => b.orders > 0).map((b) => <tr key={b.label} className="border-t border-line"><td className="py-1">{b.label}</td><td className="text-right">{b.orders}</td><td className="text-right">{formatNPR(b.total)}</td></tr>)}</tbody>
         </table>
       </details>

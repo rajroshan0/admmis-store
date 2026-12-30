@@ -7,6 +7,7 @@ import path from "node:path";
 import { PDFDocument, PDFName, PDFString, rgb, type PDFFont } from "pdf-lib";
 import qrcode from "qrcode-generator";
 import { showDate, variantName } from "@/lib/adminShared";
+import { returnsOf, type GoodsReturn } from "@/lib/returns";
 import type { ShopSale } from "@/lib/sell";
 import { fill, sellCopy } from "@/lib/sellCopy";
 import { shop, social } from "@/lib/shop";
@@ -16,13 +17,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatNPR } from "@/shared/format";
 
 /** The sale behind a customer's secret link, without the seller. Null when there is none. */
-export async function saleByKey(key: string): Promise<ShopSale | null> {
+export async function saleByKey(key: string): Promise<(ShopSale & { returns: GoodsReturn[] }) | null> {
   if (!/^[0-9a-f]{32}$/.test(key)) return null;
-  const { data, error } = await createAdminClient().from("shop_sales")
-    .select("sale_number, payment_method, subtotal, discount, total, cancelled_at, created_at, shop_sale_items(id, code, name, size, color, unit_price, quantity)")
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("shop_sales")
+    .select("id, sale_number, payment_method, subtotal, discount, total, cancelled_at, created_at, shop_sale_items(id, code, name, size, color, unit_price, quantity)")
     .eq("receipt_key", key).maybeSingle();
   if (error && error.code !== "PGRST205") throw new Error(error.message);
-  return data as unknown as ShopSale | null;
+  if (!data) return null;
+  const { list } = await returnsOf(admin, { sale_id: data.id });
+  return { ...(data as unknown as ShopSale), returns: list };
 }
 
 const hex = (c: string) => rgb(...([1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number]));
@@ -51,7 +55,7 @@ const runs = (text: string) => text.match(/[\u0900-\u097f\u200c\u200d]+|[^\u0900
 export const billFileName = (sale: Pick<ShopSale, "sale_number">) => `${site.name.replace(/[^\w-]+/g, "-")}-bill-${sale.sale_number}.pdf`;
 
 /** The customer's bill: A5, and longer when many different things were bought. */
-export async function billPdf(sale: ShopSale): Promise<Uint8Array> {
+export async function billPdf(sale: ShopSale & { returns?: GoodsReturn[] }): Promise<Uint8Array> {
   const words = sellCopy("en");
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -62,7 +66,8 @@ export async function billPdf(sale: ShopSale): Promise<Uint8Array> {
 
   const needsNepali = sale.shop_sale_items.some((i) => NEPALI.test(`${i.name}${i.color}${i.size}`));
   const font = {} as Record<Face, PDFFont>;
-  for (const face of FACES) font[face] = await doc.embedFont(await fontFile(face === "bold" ? "sans-bold" : face));
+  // Joined letters such as "fi" would leave a gap after them.
+  for (const face of FACES) font[face] = await doc.embedFont(await fontFile(face === "bold" ? "sans-bold" : face), { features: { liga: false } });
   const nepali = needsNepali ? { sans: fontkit.create(await fontFile("nepali")) as unknown as ShapeFont, bold: fontkit.create(await fontFile("nepali-bold")) as unknown as ShapeFont } : null;
   /** Nepali letters join and stack, which PDF text can't place. They are drawn as shapes instead. */
   const shape = (run: string, size: number, face: Face) => {
@@ -102,7 +107,8 @@ export async function billPdf(sale: ShopSale): Promise<Uint8Array> {
   const COL = { qty: 240, price: 314 };
   const rows = sale.shop_sale_items.map((i) => ({ ...i, lines: wrap(i.name, 10, 178, "bold") }));
   const rowsHeight = rows.reduce((h, r) => h + r.lines.length * 13 + 24, 0);
-  const H = Math.max(595, 118 + 74 + 24 + rowsHeight + 104 + 196);
+  const returns = sale.returns ?? [];
+  const H = Math.max(595, 118 + 74 + 24 + rowsHeight + 104 + returns.length * 15 + 196);
   const page = doc.addPage([W, H]);
 
   // Measured from the top of the page, like on a website.
@@ -179,6 +185,13 @@ export async function billPdf(sale: ShopSale): Promise<Uint8Array> {
   box(226, y, right - 226, 32, C.night);
   text("Total", 236, y + 20.5, 11, "bold", C.white);
   text(formatNPR(sale.total), right - 8, y + 21.5, 15, "display", C.white, "right");
+
+  // What came back later
+  returns.forEach((r, n) => {
+    const swap = r.goods_return_items.some((i) => i.direction === "out");
+    const money = r.money === 0 ? "" : r.money > 0 ? `, ${formatNPR(r.money)} given back` : `, ${formatNPR(-r.money)} paid extra`;
+    text(`${swap ? "Exchange" : "Return"} on ${showDate(r.created_at)}${money}`, right - 8, y + 48 + n * 15, 9.5, "sans", C.soft, "right");
+  });
 
   // Where to find us
   y = H - 188;

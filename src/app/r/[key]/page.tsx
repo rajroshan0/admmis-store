@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Logo from "@/components/Logo";
+import ReturnList from "@/components/returns/ReturnList";
 import SaleLines from "@/components/sell/SaleLines";
 import { showDate } from "@/lib/adminShared";
 import { saleByKey } from "@/lib/bill";
 import { getLang } from "@/lib/lang";
+import { returnsCopy } from "@/lib/returnsCopy";
 import { fill, sellCopy } from "@/lib/sellCopy";
 import { shop } from "@/lib/shop";
 
@@ -25,6 +27,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ key: s
         <p className="mb-3 text-sm text-ink-soft">{showDate(sale.created_at, true)}</p>
         {sale.cancelled_at && <p className="mb-3 rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">{words.receipt.cancelled}</p>}
         <SaleLines sale={sale} words={words} />
+        <ReturnList list={sale.returns} words={returnsCopy(lang)} />
         <p className="mt-6 text-center font-medium">{words.receipt.thanks}</p>
         <a href={`/r/${key}/pdf?save`} className="btn-primary mt-5 w-full">{words.sale.download}</a>
       </div>

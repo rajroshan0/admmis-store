@@ -2,6 +2,9 @@ import Link from "next/link";
 import PageTitle from "@/components/admin/PageTitle";
 import { fetchAll, getTeam } from "@/lib/admin";
 import { isSale, nameOf, nepalDay, nepalDayStart, showDate, variantName } from "@/lib/adminShared";
+import { shopEmailReady } from "@/lib/billEmail";
+import { moneyBack } from "@/lib/returns";
+import { returnsSince } from "@/lib/returnsServer";
 import { requireAdmin } from "@/lib/auth";
 import { formatNPR } from "@/shared/format";
 import type { Order } from "@/shared/types";
@@ -44,7 +47,7 @@ const SHOWN = 6;
 export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
   const today = nepalDay();
-  const [recent, pending, refunds, tasks, approvals, low, products, team] = await Promise.all([
+  const [recent, pending, refunds, tasks, approvals, low, products, team, returns] = await Promise.all([
     fetchAll<Order>((from, to) =>
       supabase.from("orders").select("id, status, payment_method, payment_status, total, created_at")
         .gte("created_at", nepalDayStart(29).toISOString()).order("created_at").order("id").range(from, to),
@@ -59,9 +62,10 @@ export default async function AdminOverview() {
       .lte("stock", 3).eq("products.is_active", true).order("stock").limit(SHOWN),
     supabase.from("products").select("id, name_en, images").eq("is_active", true).order("created_at", { ascending: false }).limit(1000),
     getTeam(supabase),
+    returnsSince(supabase, nepalDayStart(29), "order_id"),
   ]);
 
-  const sales = recent.filter(isSale);
+  const sales = recent.filter(isSale).map((o) => ({ ...o, total: o.total - moneyBack(returns.filter((r) => r.order_id === o.id)) }));
   const since = (days: number) => {
     const start = nepalDayStart(days - 1).getTime();
     return sales.filter((o) => Date.parse(o.created_at) >= start);
@@ -94,6 +98,12 @@ export default async function AdminOverview() {
           </div>
         ))}
       </dl>
+
+      {!shopEmailReady() && (
+        <p className="mb-5 rounded-2xl bg-marigold-light px-4 py-3 text-sm">
+          <b>New-order emails are off.</b> Look here for new orders. To get an email for each one, follow <code>docs/bill-email.md</code>.
+        </p>
+      )}
 
       {(refunds.data ?? []).length > 0 && (
         <div className="mb-5 rounded-2xl bg-brand-light px-4 py-3 text-sm text-brand-dark">

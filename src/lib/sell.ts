@@ -17,6 +17,7 @@ export interface ShopItem {
 
 export interface ShopSaleItem {
   id: string;
+  product_id?: string | null;
   code: string;
   name: string;
   size: string | null;
@@ -41,7 +42,7 @@ export interface ShopSale {
 }
 
 export const SALE_COLUMNS =
-  "id, sale_number, receipt_key, sold_by, seller_name, payment_method, subtotal, discount, total, cancelled_at, created_at, shop_sale_items(id, code, name, size, color, unit_price, quantity)";
+  "id, sale_number, receipt_key, sold_by, seller_name, payment_method, subtotal, discount, total, cancelled_at, created_at, shop_sale_items(id, product_id, code, name, size, color, unit_price, quantity)";
 
 /** Rupees off, from "200" or "10" percent. Null when it is not a whole number or more than the sale. */
 export function discountOf(text: string, unit: "rs" | "percent", subtotal: number): number | null {

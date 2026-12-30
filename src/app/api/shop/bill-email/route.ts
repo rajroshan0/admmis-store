@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { billEmailReady, sendBillEmail } from "@/lib/billEmail";
 import { getLang } from "@/lib/lang";
+import { returnsOf } from "@/lib/returns";
 import { isEmail, SALE_COLUMNS, type ShopSale } from "@/lib/sell";
 import { billMessage, billSubject } from "@/lib/sellCopy";
 import { absoluteUrl } from "@/lib/site";
@@ -38,7 +39,8 @@ export async function POST(request: Request) {
   recent.set(user.id, [...sent, now]);
 
   const lang = await getLang();
-  const result = await sendBillEmail(sale, {
+  const { list: returns } = await returnsOf(supabase, { sale_id: sale.id });
+  const result = await sendBillEmail({ ...sale, returns }, {
     to: body.data.to,
     request: body.data.request,
     subject: billSubject(sale, lang),

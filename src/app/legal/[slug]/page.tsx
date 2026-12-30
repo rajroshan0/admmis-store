@@ -34,7 +34,7 @@ function pages(): Record<string, Page> {
         `By placing an order or using try-on with ${site.name} you agree to these terms.`,
         "Prices are in Nepalese Rupees (NPR). We may change prices or stock at any time; the price shown when you place your order is the price you pay.",
         "Orders: an order is confirmed when we accept it. We may cancel an order if an item is unavailable or the details look incorrect; any online payment will be refunded.",
-        "Delivery: we deliver across Nepal. Delivery times are estimates. Please provide a correct address and a phone number that can be reached.",
+        "Delivery: we deliver across Nepal, usually in 2–5 days. This is an estimate, and remote places can take longer. Please provide a correct address and a phone number that can be reached.",
         "Cash on delivery: please keep the exact amount ready. Repeated refusal of delivery may lead to cash-on-delivery being disabled for your account.",
         "Reviews: only customers whose order was delivered can review a product, and one review per product. Be honest and respectful. Add only photos and videos you made, and only show people who agreed to it. We look at reviews before showing them. We show critical reviews too, and leave out only what is fake, offensive, unlawful or about something else.",
         "Try-on: use only photos of yourself, or of an adult who has agreed to it. Everyone in the photo must be 18 or older. Do not upload nude, offensive or unlawful photos. We may limit or stop try-on for anyone who misuses it.",
@@ -47,9 +47,12 @@ function pages(): Record<string, Page> {
     returns: {
       title: "Returns & exchange",
       body: [
-        "If something is wrong with your order, contact us within 3 days of delivery with your order number and a photo.",
+        "You can return or exchange clothes bought on our website and in our shop.",
+        "Bought online: contact us within 3 days of delivery with your order number and a photo of the item.",
+        `Bought in our shop: bring the item and your bill within 3 days to ${shop.en.address}, ${shop.en.hours}. The bill on your phone is fine.`,
+        "Exchange: you can take another size, colour or item that is in stock. If the price is different, you pay the difference or we give it back.",
         "Eligible items: unused, unwashed items with original tags and packaging. Items that arrive damaged or incorrect are always eligible.",
-        "How it works: we will arrange an exchange or refund once we have received and checked the item. Refunds for eSewa payments go back to the original eSewa account; cash-on-delivery refunds are sent to a wallet or bank account of your choice.",
+        "How it works: we will arrange an exchange or refund once we have received and checked the item. Refunds for eSewa payments go back to the original eSewa account; cash-on-delivery refunds are sent to a wallet or bank account of your choice. For items bought in our shop, we give the money back in the shop.",
         "Not eligible: innerwear, items made to order, and items damaged after delivery.",
         `Contact: ${contact}.`,
       ],

@@ -1,7 +1,8 @@
-# Sending bills by email
+# Emails from the shop: bills and new orders
 
 The Sell page can email the PDF bill by itself, from the shop's own Gmail. It is free: a normal Gmail account can send to 100 people a day this way.
-Until it is set up, the Email button opens Gmail with the message ready, and staff press send there.
+The same setup also emails **you** when a customer orders on the website: cash orders when they are placed, eSewa orders when they are paid.
+Until it is set up, no new-order emails are sent, and the Email button opens Gmail with the message ready, and staff press send there.
 
 ## Set it up once
 
@@ -19,6 +20,12 @@ Until it is set up, the Email button opens Gmail with the message ready, and sta
    BILL_EMAIL_URL=the web app URL
    BILL_EMAIL_SECRET=the secret from step 4
    ```
+
+New-order emails go to the shop's address in `src/lib/shop.ts`. To send them somewhere else, add `ORDER_EMAIL_TO=` with one address.
+
+**Set it up before 1 January 2027?** The script has changed since. Paste the new `docs/google-bill-email.gs` over the old one and save it, then follow the next line, or new-order emails won't arrive.
+
+The same script can also fill a Google Sheet and send a daily summary to Telegram: `docs/sheet-and-telegram.md`.
 
 If the script is changed later: **Deploy → Manage deployments → Edit → New version**. The URL stays the same.
 

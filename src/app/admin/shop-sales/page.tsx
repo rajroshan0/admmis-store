@@ -4,6 +4,8 @@ import PageTitle from "@/components/admin/PageTitle";
 import StaffLimit from "@/components/admin/StaffLimit";
 import { fetchAll } from "@/lib/admin";
 import { nepalDay, variantName } from "@/lib/adminShared";
+import { moneyBack } from "@/lib/returns";
+import { returnsSince } from "@/lib/returnsServer";
 import { requireAdmin } from "@/lib/auth";
 import { PAYMENTS, SALE_COLUMNS, salesMissing, type ShopSale } from "@/lib/sell";
 import { sellCopy } from "@/lib/sellCopy";
@@ -30,12 +32,13 @@ export default async function ShopSalesPage({ searchParams }: { searchParams: Pr
       </div>
     );
   }
-  const [sales, { data: rules }, { data: staff }] = await Promise.all([
+  const [sales, { data: rules }, { data: staff }, returns] = await Promise.all([
     fetchAll<ShopSale>((a, b) => supabase.from("shop_sales").select(SALE_COLUMNS)
       .gte("created_at", new Date(start).toISOString()).lt("created_at", new Date(start + DAY).toISOString())
       .order("created_at", { ascending: false }).order("id").range(a, b)),
     supabase.from("shop_rules").select("staff_discount").eq("id", 1).maybeSingle(),
     supabase.from("shop_staff").select("user_id").order("created_at"),
+    returnsSince(supabase, new Date(start), "sale_id", new Date(start + DAY)),
   ]);
   const ids = (staff ?? []).map((s) => s.user_id as string);
   const { data: people } = ids.length > 0 ? await supabase.from("profiles").select("id, full_name, phone").in("id", ids) : { data: [] };
@@ -68,7 +71,9 @@ export default async function ShopSalesPage({ searchParams }: { searchParams: Pr
           { label: "Sold", value: formatNPR(sum(good, (s) => s.total)), note: `${good.length} ${good.length === 1 ? "sale" : "sales"}, ${pieces} ${pieces === 1 ? "piece" : "pieces"}` },
           ...PAYMENTS.map((p) => {
             const list = good.filter((s) => s.payment_method === p);
-            return { label: words.payments[p], value: formatNPR(sum(list, (s) => s.total)), note: `${list.length} ${list.length === 1 ? "sale" : "sales"}` };
+            const back = moneyBack(returns.filter((r) => r.money_method === p));
+            const more = back === 0 ? "" : back > 0 ? `, ${formatNPR(back)} given back` : `, ${formatNPR(-back)} extra from exchanges`;
+            return { label: words.payments[p], value: formatNPR(sum(list, (s) => s.total) - back), note: `${list.length} ${list.length === 1 ? "sale" : "sales"}${more}` };
           }),
           { label: "Discounts", value: formatNPR(sum(good, (s) => s.discount)), note: "Already taken off" },
         ].map((f) => (
@@ -97,6 +102,25 @@ export default async function ShopSalesPage({ searchParams }: { searchParams: Pr
             </li>
           ))}
         </ul>
+      )}
+
+      {returns.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-lg font-semibold">Returns and exchanges on this day</h2>
+          <ul className="card divide-y divide-line text-sm">
+            {returns.map((r) => (
+              <li key={r.id}>
+                <Link href={`/sell/sale/${r.sale_id}`} className="flex justify-between gap-4 px-4 py-3 hover:bg-sand/40">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{r.goods_return_items.some((i) => i.direction === "out") ? "Exchange" : "Return"}, {time(r.created_at)}</span>
+                    <span className="block text-ink-soft">{r.goods_return_items.map((i) => `${i.direction === "out" ? "Given: " : ""}${i.name} (${variantName(i)}) × ${i.quantity}`).join(", ")}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold">{r.money === 0 ? "No money" : r.money > 0 ? `−${formatNPR(r.money)}` : `+${formatNPR(-r.money)}`}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {sellers.length > 1 && (

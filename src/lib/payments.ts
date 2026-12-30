@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkTransactionStatus, esewaReady, isLocalSite } from "@/lib/esewa";
+import { alertNewOrder } from "@/lib/orderAlert";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** How long an unpaid eSewa order keeps its stock after the last payment attempt. The customer is told "1 hour". */
@@ -15,12 +16,14 @@ type Attempt = { transaction_uuid: string; created_at: string; paid_ref: string 
 export async function markPaid(admin: SupabaseClient, orderId: string, transactionUuid: string, ref: string | null) {
   // Kept per attempt, so a second payment for the same order shows up in the admin area.
   await admin.from("payment_attempts").update({ paid_ref: ref ?? "paid" }).eq("transaction_uuid", transactionUuid).is("paid_ref", null);
-  const { error } = await admin
+  const { data: changed, error } = await admin
     .from("orders")
     .update({ payment_status: "paid", esewa_ref_id: ref, paid_at: new Date().toISOString() })
     .eq("id", orderId)
-    .in("payment_status", ["unpaid", "failed"]);
+    .in("payment_status", ["unpaid", "failed"])
+    .select("id");
   if (error) return error;
+  if (changed.length > 0) alertNewOrder(orderId);
   // A paid order that is still waiting moves forward. A cancelled one stays cancelled
   // (and shows as "paid" in admin so you remember to refund it).
   const { error: moveError } = await admin

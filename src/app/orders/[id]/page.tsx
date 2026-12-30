@@ -3,11 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import OrderActions from "@/components/OrderActions";
 import { formatDate, orderStage, PaymentBadge, StatusBadge, Timeline } from "@/components/OrderBits";
+import ReturnList from "@/components/returns/ReturnList";
 import ProductImage from "@/components/ProductImage";
 import { requireUser } from "@/lib/auth";
 import { reviewsCopy } from "@/lib/reviewsCopy";
 import { esewaReady } from "@/lib/esewa";
 import { getT } from "@/lib/lang";
+import { returnsOf } from "@/lib/returns";
+import { returnsCopy } from "@/lib/returnsCopy";
 import { settleQuietly } from "@/lib/payments";
 import { createClient } from "@/lib/supabase/server";
 import { formatNPR } from "@/shared/format";
@@ -38,6 +41,8 @@ export default async function OrderPage({
   }
   const order = data as unknown as Order;
   const { data: tracking } = await supabase.from("order_tracking").select("courier, tracking_code").eq("order_id", id).maybeSingle();
+
+  const { list: returns } = await returnsOf(supabase, { order_id: id });
 
   const canPay =
     order.payment_method === "esewa" &&
@@ -147,6 +152,8 @@ export default async function OrderPage({
           </div>
         </dl>
       </section>
+
+      <ReturnList list={returns} words={returnsCopy(lang)} />
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <section className="card p-5">

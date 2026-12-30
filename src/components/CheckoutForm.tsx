@@ -334,6 +334,7 @@ export default function CheckoutForm({ settings, defaults }: Props) {
             <dd className="text-lg font-semibold">{formatNPR(total)}</dd>
           </div>
         </dl>
+        <p className="mt-3 text-sm text-ink-soft">{t("delivery.time")}</p>
 
         {error && (
           <p role="alert" className="mt-4 rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">

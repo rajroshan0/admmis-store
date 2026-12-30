@@ -32,7 +32,7 @@ export default function AdminOrderControls({
     if (p === "paid" && paymentStatus !== "paid") patch.paid_at = new Date().toISOString();
     const { error } = await createClient().from("orders").update(patch).eq("id", orderId);
     setBusy(false);
-    if (error) return setMsg(`Could not save: ${error.message}`);
+    if (error) return setMsg(error.message.includes("has_returns") ? "This order has a return or exchange. Undo that first." : `Could not save: ${error.message}`);
     setMsg("Saved.");
     router.refresh();
   }
@@ -61,7 +61,7 @@ export default function AdminOrderControls({
       <p className="mt-3 text-xs text-ink-mute">
         For cash on delivery, set payment to <b>paid</b> once the courier hands over the cash. Cancelling an order returns its items to stock.
         <br />Customers see <b>Completed</b> when an order is delivered and paid, and <b>Returned</b> when it is delivered and refunded.
-        For a return, add the items back to stock yourself if they can be sold again.
+        For a return or exchange, use the button below the items. It counts the stock and the money.
       </p>
       <div className="mt-4 flex items-center gap-3">
         <button className="btn-primary" disabled={busy || !dirty} onClick={save}>

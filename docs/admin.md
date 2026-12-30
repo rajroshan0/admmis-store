@@ -20,7 +20,7 @@ Then run `007_favourites_reviews.sql` the same way. Until then hearts and review
 | Products | Add and edit clothes, as pictures or a list. Tap sizes, colours and pieces; one box for every photo |
 | Stock and prices | Every price, cost price and stock number on one page |
 | Tasks, Approvals | Share work, ask before spending, keep a record of the answer |
-| Reports | Sales, profit, best sellers, download for Excel |
+| Reports | Online and shop sales together or apart: sales, profit, best sellers, download for Excel |
 
 ## Photos
 
@@ -49,5 +49,16 @@ Photos and videos use Supabase storage and traffic. Check the usage page there w
 Customers see their orders on the cart page. Each order has one status for everything in it.
 
 Ordered, Confirmed, Being packed, Out for delivery, Delivered, Completed. You set the first five on the order's page.
-**Completed** shows when a delivered order is paid. **Returned** shows when a delivered order's payment is set to refunded;
-add returned items back to stock yourself if they can be sold again.
+**Completed** shows when a delivered order is paid. **Returned** shows when a delivered order's payment is refunded.
+
+## Returns and exchanges
+
+Run `supabase/migrations/013_returns.sql` in Supabase → SQL Editor first. Only admins can do this.
+
+- **Website order:** open it under Online orders. It must be delivered and paid. Press **Return or exchange** below the items.
+- **Shop sale:** open it under Shop sales, or from the bill number, and press the same button.
+
+Choose what came back and, for an exchange, what you give instead. The page counts the money after the discount of that sale.
+Another size or colour of the same product costs what the customer paid for it; anything else costs today's price.
+Stock changes by itself. The money you give back or take yourself. **Undo** is for mistakes.
+Reports take the money given back off the day of the sale it belongs to. Shop sales takes it off the day it was given back.

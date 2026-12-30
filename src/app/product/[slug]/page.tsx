@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import AddToCart from "@/components/AddToCart";
+import { ReturnIcon, TruckIcon } from "@/components/Icons";
 import FavouriteButton from "@/components/FavouriteButton";
 import ProductCard from "@/components/ProductCard";
 import Reviews from "@/components/reviews/Reviews";
@@ -118,6 +119,10 @@ export default async function ProductPage({ params, searchParams }: {
 
           <AddToCart key={`${product.id}-${wanted}`} product={product} wantedColor={wanted} />
           <FavouriteButton productId={product.id} name={name} wide />
+          <ul className="mt-5 space-y-2 text-sm text-ink-soft">
+            <li className="flex items-center gap-2.5"><TruckIcon width={20} height={20} className="shrink-0" />{t("delivery.time")}</li>
+            <li className="flex items-center gap-2.5"><ReturnIcon width={20} height={20} className="shrink-0" /><Link href="/legal/returns" className="underline underline-offset-4 hover:text-brand">{t("delivery.returns")}</Link></li>
+          </ul>
 
           {description && (
             <section className="mt-8 border-t border-line pt-6">
