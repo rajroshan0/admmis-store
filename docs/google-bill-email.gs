@@ -109,7 +109,8 @@ function copySales() {
     store.setProperty("SHEET_FULL", "1");
     copyProducts(book, data.products);
     copyPrices(book, data.products);
-    prepareNew(book, data.products.categories);
+    prepareCosts(book, data.products.categories);
+    copyStock(book.getSheetByName(COSTS), data.products.rows);
   } finally {
     lock.releaseLock();
   }
@@ -144,9 +145,9 @@ function asText(value) {
 
 // ─── From the Sheet to the website ──────────────────────────────────────────
 
-var PRICES = "Change prices", NEW = "New products", YELLOW = "#fff9db";
+var PRICES = "Change prices", COSTS = "Cost and price", RATES = "Rates", OLD_NEW = "New products", YELLOW = "#fff9db";
 var PRICE_HEAD = ["ID", "Product", "Category", "Price now", "Old price now", "Cost now", "Profit now", "On the website", "New price", "New old price", "New cost", "Show (Yes / Hidden)", "Status", "Answer"];
-var NEW_HEAD = ["Name", "Category", "Price", "Old price", "Cost", "Sizes (S, M, L)", "Colours (Black, Red)", "Pieces of each", "Description", "Status", "Answer", "Add photos here", "ID"];
+var COST_HEAD = ["Name", "Size", "Colour", "Pieces", "Bought from", "Buy price (their money)", "Expenses per piece (Rs.)", "Total cost (Rs.)", "Selling price (Rs.)", "Profit per piece (Rs.)", "Profit margin", "Stock now", "Category (optional)", "Status", "Answer", "Add photos here", "ID"];
 
 /** One line per product. The white cells are what the website has now; the yellow ones are left alone. */
 function copyPrices(book, products) {
@@ -180,18 +181,38 @@ function copyPrices(book, products) {
   }
 }
 
-function prepareNew(book, categories) {
-  var sheet = book.getSheetByName(NEW);
-  if (!sheet) {
-    sheet = book.insertSheet(NEW);
-    head(sheet, NEW_HEAD);
-    sheet.hideColumns(13);
-    // Sizes like 4-5 stay text. Google would make a date of them.
-    sheet.getRange(2, 6, sheet.getMaxRows() - 1, 2).setNumberFormat("@");
-    choices(sheet, 10, ["Create"]);
-    sheet.getRange(2, 1, sheet.getMaxRows() - 1, 10).setBackground(YELLOW);
+/** What was bought, at what cost, and the price to sell it for. One line for each size. The timer changes only "Stock now". */
+function prepareCosts(book, categories) {
+  var rates = book.getSheetByName(RATES);
+  if (!rates) {
+    rates = book.insertSheet(RATES);
+    head(rates, ["Bought from", "Money", "1 of it in Rs."]);
+    rates.getRange(2, 1, 3, 3).setValues([["China", "CNY", 24], ["India", "INR", 1.6], ["Nepal", "NPR", 1]]);
+    rates.getRange(2, 3, 3, 1).setBackground(YELLOW);
   }
-  choices(sheet, 2, categories);
+  var sheet = book.getSheetByName(COSTS);
+  if (!sheet) {
+    sheet = book.insertSheet(COSTS);
+    head(sheet, COST_HEAD);
+    sheet.hideColumns(17);
+    var count = sheet.getMaxRows() - 1, total = [], profit = [];
+    // Sizes like 4-5 stay text. Google would make a date of them.
+    sheet.getRange(2, 2, count, 2).setNumberFormat("@");
+    for (var row = 2; row <= count + 1; row++) {
+      total.push(["=IF(OR(E" + row + '="",F' + row + '=""),"",ROUND(F' + row + "*VLOOKUP(E" + row + "," + RATES + "!$A$2:$C$4,3,0)+G" + row + ",0))"]);
+      profit.push(["=IF(OR(H" + row + '="",I' + row + '=""),"",I' + row + "-H" + row + ")", "=IF(OR(J" + row + '="",I' + row + '=0),"",J' + row + "/I" + row + ")"]);
+    }
+    sheet.getRange(2, 8, count, 1).setFormulas(total);
+    sheet.getRange(2, 10, count, 2).setFormulas(profit);
+    sheet.getRange(2, 11, count, 1).setNumberFormat("0%");
+    choices(sheet, 5, ["China", "India", "Nepal"]);
+    choices(sheet, 14, ["Create", "Update"]);
+    [[1, 7], [9, 1], [13, 2]].forEach(function (part) { sheet.getRange(2, part[0], count, part[1]).setBackground(YELLOW); });
+  }
+  choices(sheet, 13, categories);
+  // The page this one replaces, unless somebody wrote on it.
+  var old = book.getSheetByName(OLD_NEW);
+  if (old && old.getLastRow() < 2) book.deleteSheet(old);
 }
 
 function head(sheet, names) {
@@ -207,8 +228,8 @@ function choices(sheet, column, list) {
 /** Google runs this after every change in the Sheet. Only the words Update and Create under Status do something. */
 function onSheetEdit(e) {
   var sheet = e.range.getSheet(), page = sheet.getName();
-  if (page !== PRICES && page !== NEW) return;
-  var status = page === PRICES ? 13 : 10;
+  if (page !== PRICES && page !== COSTS && page !== OLD_NEW) return;
+  var status = page === PRICES ? 13 : page === COSTS ? 14 : 10;
   if (e.range.getColumn() > status || e.range.getLastColumn() < status || e.range.getLastRow() < 2) return;
   var lock = LockService.getScriptLock();
   lock.waitLock(60000);
@@ -217,7 +238,8 @@ function onSheetEdit(e) {
     for (var row = Math.max(2, e.range.getRow()); row <= e.range.getLastRow(); row++) {
       var word = String(sheet.getRange(row, status, 1, 1).getValues()[0][0]).trim().toLowerCase();
       if (page === PRICES && word === "update") sendPrice(sheet, row);
-      if (page === NEW && word === "create") sendNew(sheet, row);
+      if (page === COSTS && (word === "create" || word === "update")) sendCosts(sheet, row, word);
+      if (page === OLD_NEW && word === "create") tellRow(sheet, row, status, "Not created", "Use the page " + COSTS + " now.");
     }
   } finally {
     lock.releaseLock();
@@ -235,19 +257,67 @@ function sendPrice(sheet, row) {
   tellRow(sheet, row, 13, result.ok ? "Saved" : "Not saved", result.ok ? "On the website since " + clock() : result.message);
 }
 
-function sendNew(sheet, row) {
-  var v = sheet.getRange(row, 1, 1, 13).getValues()[0], id = v[12];
-  // The number of the new product is written down first. When the internet stops, asking again doesn't make a second one.
-  if (!id) {
-    id = Utilities.getUuid();
-    sheet.getRange(row, 13, 1, 1).setValues([[id]]);
-    SpreadsheetApp.flush();
-  }
-  var result = change({
-    action: "create", id: id, name: v[0], category: v[1], price: v[2], old_price: v[3], cost: v[4], sizes: v[5], colours: v[6], pieces: v[7], description: v[8],
+/** Writes next to each line how many pieces the website has now. */
+function copyStock(sheet, rows) {
+  var last = sheet.getLastRow(), stock = {};
+  if (last < 2) return;
+  var key = function (name, size, colour) { return [name, size, colour].map(function (x) { return String(x).trim().toLowerCase(); }).join("|"); };
+  rows.forEach(function (row) { stock[key(row[1], row[3], row[4])] = (stock[key(row[1], row[3], row[4])] || 0) + row[7]; });
+  var lines = sheet.getRange(2, 1, last - 1, 12).getValues();
+  var now = lines.map(function (v) { var n = stock[key(v[0], v[1], v[2])]; return [v[0] === "" || n === undefined ? "" : n]; });
+  if (now.some(function (n, i) { return n[0] !== lines[i][11]; })) sheet.getRange(2, 12, last - 1, 1).setValues(now);
+}
+
+/** All lines with the same name are one product. Create makes it, Update changes its price and cost. */
+function sendCosts(sheet, row, word) {
+  var all = sheet.getRange(2, 1, sheet.getLastRow() - 1, 17).getValues();
+  var key = function (value) { return String(value).trim().toLowerCase(); };
+  var line = all[row - 2], name = key(line[0]), same = [];
+  if (!name) return tellRow(sheet, row, 14, "Not saved", "Write a name.");
+  all.forEach(function (v, i) { if (key(v[0]) === name) same.push({ row: i + 2, v: v }); });
+  var id = line[16] || same.map(function (x) { return x.v[16]; }).filter(String)[0] || "";
+
+  // One product has one cost on the website: the average, counted by pieces.
+  var money = 0, pieces = 0, wrong = "";
+  same.forEach(function (x) {
+    if (x.v[7] === "") return;
+    if (typeof x.v[7] !== "number") wrong = "Line " + x.row + ": choose China, India or Nepal, and write prices as plain numbers.";
+    var n = Number(x.v[3]) || 1;
+    money += x.v[7] * n;
+    pieces += n;
   });
-  if (result.ok) sheet.getRange(row, 12, 1, 1).setValues([[result.link]]);
-  tellRow(sheet, row, 10, result.ok ? "Created" : "Not created", result.ok ? "Hidden for now. Add photos, then show it. " + clock() : result.message);
+  same.forEach(function (x) {
+    if (Object.prototype.toString.call(x.v[1]) === "[object Date]") wrong = "Line " + x.row + ": Google made a date of the size. Write it with a ' in front, like '4-5.";
+  });
+  var prices = same.map(function (x) { return x.v[8]; }).filter(String);
+  var price = line[8] === "" && word === "create" ? prices[0] : line[8];
+  if (word === "create" && prices.some(function (p) { return String(p) !== String(price); })) {
+    wrong = "The lines called " + line[0] + " have different selling prices. Use one price, or different names, for example Jeans 261 and Jeans 268.";
+  }
+  var result = { ok: false, message: wrong };
+  if (!wrong) {
+    // The number of a new product is written down first. When the internet stops, asking again doesn't make a second one.
+    if (!id && word === "create") {
+      id = Utilities.getUuid();
+      same.forEach(function (x) { sheet.getRange(x.row, 17, 1, 1).setValues([[id]]); });
+      SpreadsheetApp.flush();
+    }
+    var body = { action: word, name: line[0], price: price, cost: pieces ? Math.round(money / pieces) : "" };
+    if (id) body.id = id;
+    if (word === "create") {
+      body.category = line[12] || same.map(function (x) { return x.v[12]; }).filter(String)[0] || "";
+      body.lines = same.map(function (x) { return { size: x.v[1], colour: x.v[2], pieces: x.v[3] }; });
+    }
+    result = change(body);
+  }
+  if (word === "update") {
+    if (result.ok) sheet.getRange(row, 17, 1, 1).setValues([[result.line[0]]]);
+    return tellRow(sheet, row, 14, result.ok ? "Saved" : "Not saved", result.ok ? "Price and cost are on the website since " + clock() + ". Stock is not changed." : result.message);
+  }
+  same.forEach(function (x) {
+    if (result.ok) sheet.getRange(x.row, 16, 1, 2).setValues([[result.link, id]]);
+    tellRow(sheet, x.row, 14, result.ok ? "Created" : "Not created", result.ok ? result.message + " " + clock() : result.message);
+  });
 }
 
 function change(body) {

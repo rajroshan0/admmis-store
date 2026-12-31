@@ -27,14 +27,29 @@ To add up sales like the Reports page does, use the last column, **Counts in the
 
 If it says **Not saved**, the reason is next to it. Until you choose Update, nothing on the website changes.
 
-### Add a product
+### Cost, price and new products
 
-1. On the page **New products**, fill in one line. Name, category and price are needed. Put commas between sizes and between colours.
-   **Pieces of each** is the stock of every size and colour together, for example 3 of S Black, 3 of S Red.
-2. Under **Status**, choose **Create**. The product is made, but customers can't see it yet.
-3. Open the link under **Add photos here**, add the photos, tick **Visible in shop** and save.
+The page **Cost and price** is your record of what you bought, at what cost, and what you sell it for.
+Write **one line for each size**. Lines with the same name are one product on the website.
 
-To correct a line that says **Created**, use **Change prices** or the admin area. Choosing Create again does nothing.
+| Fill in (yellow) | Example |
+|---|---|
+| Name, Size, Colour, Pieces | Blue jeans, 32, Blue, 3 |
+| Bought from, Buy price | China, 58 (in yuan; rupees for India and Nepal) |
+| Expenses per piece | 800: transport, customs, tax and the like together, in Nepali rupees |
+| Selling price | 3270 |
+| Category | Optional |
+
+**Total cost**, **Profit per piece** and **Profit margin** calculate by themselves. **Stock now** comes from the website every 15 minutes. The value of a yuan and an Indian rupee is on the page **Rates**.
+
+Then choose a **Status**. It counts for all lines with that name:
+
+- **Create** makes a new product. Customers can't see it yet: open the link under **Add photos here**, add photos, tick **Visible in shop** and save.
+- **Update** gives a product that is already on the website this price and cost. It never changes the stock.
+
+Bought a new size later? Add a line with the same name and choose **Create** again: only the new size is added.
+Bought more of the same size? Add a line for your record, choose **Update**, and raise the stock in **Admin → Stock and prices**.
+The website keeps one cost per product: the average of your lines, counted by pieces.
 
 ### Who may open the Sheet
 

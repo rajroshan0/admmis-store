@@ -14,8 +14,12 @@ const cell = z.union([z.string().max(5000), z.number(), z.null()]).optional();
 const bodySchema = z.object({
   secret: z.string().max(200),
   action: z.enum(["update", "create"]),
-  id: z.string().uuid(),
+  /** Without it, "update" looks for the name. */
+  id: z.string().uuid().optional(),
   name: cell, category: cell, price: cell, old_price: cell, cost: cell, show: cell,
+  /** One line for each size, with its own pieces. */
+  lines: z.array(z.object({ size: cell, colour: cell, pieces: cell })).max(200).optional(),
+  // How the first version of the script sent it: the same pieces of every size and colour.
   sizes: cell, colours: cell, pieces: cell, description: cell,
 });
 type Cell = string | number | null | undefined;
@@ -56,9 +60,23 @@ async function read(admin: Admin, id: string) {
   return data ? { ...(data as unknown as Parameters<typeof priceLine>[0] & { images: string[] }), cost: (cost?.cost as number | undefined) ?? null } : null;
 }
 
+/** Products with exactly this name, in small or big letters. */
+async function named(admin: Admin, name: string) {
+  const { data, error } = await admin.from("products").select("id").ilike("name_en", name.replace(/[\\%_]/g, "\\$&")).limit(2);
+  check(error);
+  return (data ?? []).map((p) => p.id as string);
+}
+
 /** Empty cells leave things as they are. */
 async function update(admin: Admin, body: Body) {
-  const now = await read(admin, body.id);
+  let id = body.id;
+  if (!id) {
+    const found = text(body.name) ? await named(admin, text(body.name)) : [];
+    if (found.length === 0) throw new Wrong("No product on the website has this name. Choose Create to make it.");
+    if (found.length > 1) throw new Wrong("More than one product has this name. Use the page Change prices.");
+    id = found[0];
+  }
+  const now = await read(admin, id);
   if (!now) throw new Wrong("This product is no longer on the website.");
   const price = rupees(body.price, "New price");
   const old = rupees(body.old_price, "New old price");
@@ -82,42 +100,68 @@ async function update(admin: Admin, body: Body) {
   return { line: priceLine((await read(admin, now.id))!) };
 }
 
+interface Variant { size: string | null; color: string | null; stock: number }
+
+/** What there is of the product. The same size and colour on two lines is added up. */
+function variants(body: Body): Variant[] {
+  if (!body.lines) {
+    const sizes = list(body.sizes, "Sizes"), colours = list(body.colours, "Colours"), stock = number(body.pieces, "Pieces", 9999) ?? 0;
+    return (sizes.length ? sizes : [null]).flatMap((size) => (colours.length ? colours : [null]).map((color) => ({ size, color, stock })));
+  }
+  const all = new Map<string, Variant>();
+  for (const line of body.lines) {
+    const size = text(line.size) || null, color = text(line.colour) || null, stock = number(line.pieces, "Pieces", 9999);
+    if (stock === undefined) throw new Wrong("Write how many pieces, on every line.");
+    if (/[,;/]/.test(size ?? "")) throw new Wrong(`Put one size on each line, not "${size}".`);
+    if ((size?.length ?? 0) > 40 || (color?.length ?? 0) > 40) throw new Wrong("The size or colour is too long.");
+    const key = JSON.stringify([size, color]), old = all.get(key);
+    all.set(key, { size, color, stock: (old?.stock ?? 0) + stock });
+  }
+  return [...all.values()];
+}
+
 /** A new product, hidden until somebody adds a photo and shows it. The id comes from the Sheet, so asking twice never makes two. */
 async function create(admin: Admin, body: Body) {
-  const link = absoluteUrl(`/admin/products/${body.id}`);
+  const id = body.id;
+  if (!id) throw new Wrong("Choose Create again.");
   const name = text(body.name);
   if (!name || name.length > 120) throw new Wrong(name ? "The name is too long." : "Write a name.");
   const price = rupees(body.price, "Price");
-  if (!price) throw new Wrong("Write a price.");
+  if (!price) throw new Wrong("Write a selling price.");
   const old = rupees(body.old_price, "Old price");
   if (old && old <= price) throw new Wrong("The old price must be higher than the price, or empty.");
   const cost = rupees(body.cost, "Cost");
-  const sizes = list(body.sizes, "Sizes"), colours = list(body.colours, "Colours");
-  if (Math.max(sizes.length, 1) * Math.max(colours.length, 1) > 60) throw new Wrong("That is more than 60 sizes and colours. Use Admin, Products.");
-  const pieces = number(body.pieces, "Pieces", 9999) ?? 0;
+  const wanted = variants(body);
+  if (wanted.length > 60) throw new Wrong("That is more than 60 sizes and colours. Use Admin, Products.");
 
   const { data: categories, error } = await admin.from("categories").select("id, slug, name_en");
   check(error);
-  const wanted = text(body.category).toLowerCase();
-  const category = (categories ?? []).find((c) => [c.slug, c.name_en.toLowerCase()].includes(wanted));
-  if (!category) throw new Wrong(`Choose a category: ${(categories ?? []).map((c) => c.name_en).join(", ")}.`);
+  const word = text(body.category).toLowerCase();
+  const category = (categories ?? []).find((c) => [c.slug, c.name_en.toLowerCase()].includes(word));
+  if (word && !category) throw new Wrong(`Choose a category or leave it empty: ${(categories ?? []).map((c) => c.name_en).join(", ")}.`);
 
-  if (!(await read(admin, body.id))) {
+  const isNew = !(await read(admin, id));
+  if (isNew) {
+    if ((await named(admin, name)).length > 0) throw new Wrong("The website already has a product with this name. Choose Update to change its price and cost, or write another name.");
     const description = text(body.description) || null;
     check((await admin.from("products").insert({
-      id: body.id, slug: `${slugify(name) || "product"}-${body.id.slice(0, 4)}`, name_en: name, name_ne: name, description_en: description, description_ne: description,
-      price, compare_at_price: old || null, category_id: category.id, is_active: false,
+      id, slug: `${slugify(name) || "product"}-${id.slice(0, 4)}`, name_en: name, name_ne: name, description_en: description, description_ne: description,
+      price, compare_at_price: old || null, category_id: category?.id ?? null, is_active: false,
     })).error);
   }
-  // Also when the first try stopped halfway.
-  const { count, error: unread } = await admin.from("product_variants").select("id", { count: "exact", head: true }).eq("product_id", body.id);
+  // Only sizes that are not there yet, also when the first try stopped halfway. Stock that is there has been sold from, so it stays.
+  const { data: have, error: unread } = await admin.from("product_variants").select("size, color").eq("product_id", id);
   check(unread);
-  if (!count) {
-    const rows = (sizes.length ? sizes : [null]).flatMap((size) => (colours.length ? colours : [null]).map((color) => ({ product_id: body.id, size, color, stock: pieces })));
-    check((await admin.from("product_variants").insert(rows)).error);
-  }
-  if (cost !== undefined) check((await admin.from("product_costs").upsert({ product_id: body.id, cost, updated_at: new Date().toISOString() })).error);
-  return { line: priceLine((await read(admin, body.id))!), link };
+  const missing = wanted.filter((w) => !(have ?? []).some((h) => (h.size ?? "") === (w.size ?? "") && (h.color ?? "") === (w.color ?? "")));
+  if (missing.length > 0) check((await admin.from("product_variants").insert(missing.map((v) => ({ product_id: id, ...v })))).error);
+  if (cost !== undefined && (isNew || missing.length > 0)) check((await admin.from("product_costs").upsert({ product_id: id, cost, updated_at: new Date().toISOString() })).error);
+  return {
+    line: priceLine((await read(admin, id))!),
+    link: absoluteUrl(`/admin/products/${id}`),
+    message: isNew ? "Hidden for now. Add photos, then show it."
+      : missing.length > 0 ? "New sizes were added. The price is not changed."
+      : "It was already there. Choose Update for a new price or cost. Change stock in Admin.",
+  };
 }
 
 /** Changes made in the Google Sheet (docs/google-bill-email.gs). Same secret as the emails. */
