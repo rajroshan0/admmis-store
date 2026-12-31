@@ -7,6 +7,7 @@ import PhotoPlaces, { type Photos } from "@/components/admin/PhotoPlaces";
 import VariantPicker from "@/components/admin/VariantPicker";
 import { saveError, variantName } from "@/lib/adminShared";
 import { colorsIn, type VariantRow } from "@/lib/productOptions";
+import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
 import { slugify } from "@/shared/format";
 import type { Category, Product } from "@/shared/types";
@@ -165,6 +166,7 @@ export default function ProductForm({ categories, product, cost = null, used, ai
           : await costs.delete().eq("product_id", id);
         if (err) throw err;
       }
+      await refreshShop();
       if (stale.length > 0) {
         setBusy(false);
         return setError(`The stock of ${stale.join(", ")} changed while you were editing, probably because of an order. Everything else was saved. Reload the page to see the new number.`);
@@ -183,6 +185,7 @@ export default function ProductForm({ categories, product, cost = null, used, ai
     if (!window.confirm("Delete this product permanently? Past orders keep their details. To just hide it, untick “Visible in shop” instead.")) return;
     setBusy(true);
     const { error: err } = await createClient().from("products").delete().eq("id", product.id);
+    if (!err) await refreshShop();
     if (err) {
       setBusy(false);
       return setError(`Could not delete: ${err.message}`);

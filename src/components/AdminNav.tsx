@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-type Counts = Record<"orders" | "reviews" | "tasks" | "approvals", number>;
+type Counts = Record<"orders" | "reviews" | "tasks" | "approvals" | "chats", number>;
 
 const GROUPS: { title: string | null; links: { href: string; label: string; count?: keyof Counts }[] }[] = [
   { title: null, links: [{ href: "/admin", label: "Overview" }] },
@@ -15,6 +15,7 @@ const GROUPS: { title: string | null; links: { href: string; label: string; coun
       { href: "/admin/shop-sales", label: "Shop sales" },
       { href: "/admin/scan", label: "Scan a label" },
       { href: "/admin/orders", label: "Online orders", count: "orders" },
+      { href: "/admin/chats", label: "Customer chats", count: "chats" },
       { href: "/admin/customers", label: "Customers" },
       { href: "/admin/reviews", label: "Reviews", count: "reviews" },
       { href: "/admin/promos", label: "Promo codes" },

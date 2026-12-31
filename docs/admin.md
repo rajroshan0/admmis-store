@@ -62,3 +62,12 @@ Choose what came back and, for an exchange, what you give instead. The page coun
 Another size or colour of the same product costs what the customer paid for it; anything else costs today's price.
 Stock changes by itself. The money you give back or take yourself. **Undo** is for mistakes.
 Reports take the money given back off the day of the sale it belongs to. Shop sales takes it off the day it was given back.
+
+## Changing products from Google Sheets, selling in Telegram
+
+See `docs/sheet-and-telegram.md`. Customers see a new price at once when it was changed in the admin area or with the Sheet.
+A change made directly in Supabase shows after a minute or two, because pages remember products for a short time to be fast.
+
+## Chat with customers
+
+See `docs/shop-chat.md`. Questions wait under **Customer chats**.

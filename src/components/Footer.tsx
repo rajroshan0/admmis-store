@@ -2,6 +2,7 @@ import Link from "next/link";
 import Logo from "@/components/Logo";
 import SocialLinks from "@/components/SocialLinks";
 import { shop, shopUrl } from "@/lib/shop";
+import { shopChatCopy } from "@/lib/shopChatCopy";
 import { site } from "@/lib/site";
 import { translate } from "@/shared/i18n";
 import type { Lang } from "@/shared/types";
@@ -22,6 +23,7 @@ export default function Footer({ lang }: { lang: Lang }) {
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-mute">{t("footer.help")}</h2>
           <ul className="mt-3 space-y-2 text-sm">
+            <li><Link href="/ai-fashion/shop" className="hover:text-brand">{shopChatCopy(lang).title}</Link></li>
             <li><Link href="/app" className="hover:text-brand">{t("footer.app")}</Link></li>
             <li><Link href="/legal/returns" className="hover:text-brand">{t("footer.returns")}</Link></li>
             <li><Link href="/legal/privacy" className="hover:text-brand">{t("footer.privacy")}</Link></li>

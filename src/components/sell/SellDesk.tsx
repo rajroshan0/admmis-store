@@ -9,6 +9,7 @@ import { variantName } from "@/lib/adminShared";
 import { readCode } from "@/lib/itemCode";
 import { discountOf, PAYMENTS, type ShopItem, type ShopPayment } from "@/lib/sell";
 import { fill, type SellCopy } from "@/lib/sellCopy";
+import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
 import { formatNPR } from "@/shared/format";
 
@@ -138,6 +139,7 @@ export default function SellDesk({ userId, add, limit, words }: {
       p_total: subtotal - (off ?? 0),
     });
     if (!error) {
+      void refreshShop();
       change(fresh());
       return router.push(`/sell/sale/${(data as { id: string }).id}`);
     }

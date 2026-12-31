@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import AddToCart from "@/components/AddToCart";
-import { ReturnIcon, TruckIcon } from "@/components/Icons";
+import { CommentIcon, ReturnIcon, TruckIcon } from "@/components/Icons";
 import FavouriteButton from "@/components/FavouriteButton";
 import ProductCard from "@/components/ProductCard";
 import Reviews from "@/components/reviews/Reviews";
@@ -13,6 +13,7 @@ import { isTryOnShown } from "@/lib/personalTryonServer";
 import ProductGallery from "@/components/ProductGallery";
 import { getProductBySlug, getProducts } from "@/lib/data";
 import { getT } from "@/lib/lang";
+import { shopChatCopy } from "@/lib/shopChatCopy";
 import { absoluteUrl } from "@/lib/site";
 import { discountPercent, formatNPR, pickLang, productDescription, productName } from "@/shared/format";
 import { releaseUnpaidOrders } from "@/lib/payments";
@@ -119,6 +120,7 @@ export default async function ProductPage({ params, searchParams }: {
 
           <AddToCart key={`${product.id}-${wanted}`} product={product} wantedColor={wanted} />
           <FavouriteButton productId={product.id} name={name} wide />
+          <Link href={`/ai-fashion/shop?about=${product.slug}`} rel="nofollow" className="btn-ghost mt-3 w-full"><CommentIcon width={20} height={20} />{shopChatCopy(lang).askPhoto}</Link>
           <ul className="mt-5 space-y-2 text-sm text-ink-soft">
             <li className="flex items-center gap-2.5"><TruckIcon width={20} height={20} className="shrink-0" />{t("delivery.time")}</li>
             <li className="flex items-center gap-2.5"><ReturnIcon width={20} height={20} className="shrink-0" /><Link href="/legal/returns" className="underline underline-offset-4 hover:text-brand">{t("delivery.returns")}</Link></li>

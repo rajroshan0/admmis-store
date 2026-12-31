@@ -17,6 +17,8 @@ export interface HeaderUser {
   isStaff: boolean;
   /** Where the profile photo is stored. The photo itself is private to the customer. */
   avatarPath: string | null;
+  /** The shop answered in the chat, and the customer has not read it yet. */
+  newAnswer: boolean;
 }
 
 const ICON = "glass-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full";
@@ -73,11 +75,13 @@ export default function Header({ user, storeName, aiFashion }: {
 
   const links = [
     { href: "/shop", label: t("nav.shop"), current: here("/shop", "/product") },
-    { href: aiFashion ? "/ai-fashion" : "/?try=couple", label: t("nav.ai"), ai: true, current: here("/ai-fashion") },
+    { href: user?.newAnswer ? "/ai-fashion/shop" : aiFashion ? "/ai-fashion" : "/?try=couple", label: t("nav.ai"), ai: true, current: here("/ai-fashion") },
     { href: "/app", label: t("nav.app"), current: here("/app") },
     ...(user?.isStaff && !user.isAdmin ? [{ href: "/sell", label: t("nav.sell"), current: here("/sell") }] : []),
     ...(user?.isAdmin ? [{ href: "/admin", label: t("nav.admin"), current: here("/admin") }] : []),
   ];
+
+  const dot = <span className="h-2.5 w-2.5 rounded-full bg-brand"><span className="sr-only">{t("nav.answer")}</span></span>;
 
   const langToggle = (
     <button
@@ -105,13 +109,14 @@ export default function Header({ user, storeName, aiFashion }: {
       <div className={`glass-bar pointer-events-auto mx-auto flex h-14 max-w-6xl items-center rounded-full px-1.5 lg:pl-6 ${!home || scrolled || open ? "is-solid" : ""}`}>
         <button
           type="button"
-          className={`${ICON} lg:hidden`}
+          className={`${ICON} relative lg:hidden`}
           aria-label={t("nav.menu")}
           aria-expanded={open}
           aria-controls="site-menu"
           onClick={() => setOpen(!open)}
         >
           {open ? <CloseIcon /> : <MenuIcon />}
+          {!open && user?.newAnswer && <span className="absolute right-1.5 top-1.5 flex">{dot}</span>}
         </button>
         <Link href="/" className="shrink-0 text-lg min-[390px]:text-xl sm:text-2xl max-lg:ml-0.5" aria-label={storeName}>
           <Logo />
@@ -122,6 +127,7 @@ export default function Header({ user, storeName, aiFashion }: {
             <Link key={href} href={href} aria-current={current} className={`glass-link ${ai ? "is-ai" : ""}`}>
               {ai && <SparkleIcon width={17} height={17} className="text-brand" />}
               {label}
+              {ai && user?.newAnswer && dot}
             </Link>
           ))}
         </nav>
@@ -157,6 +163,7 @@ export default function Header({ user, storeName, aiFashion }: {
               <Link key={href} href={href} aria-current={current} onClick={() => setOpen(false)} className={`glass-link min-h-[48px] ${ai ? "is-ai" : ""}`}>
                 {ai && <SparkleIcon width={19} height={19} className="text-brand" />}
                 {label}
+                {ai && user?.newAnswer && dot}
               </Link>
             ))}
             {user && (

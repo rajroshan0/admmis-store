@@ -9,6 +9,7 @@ import type { Piece } from "@/lib/returns";
 import type { ReturnsCopy } from "@/lib/returnsCopy";
 import { PAYMENTS, type ShopItem, type ShopPayment } from "@/lib/sell";
 import { fill } from "@/lib/sellCopy";
+import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
 import { formatNPR } from "@/shared/format";
 
@@ -129,6 +130,7 @@ export default function ReturnForm({ of, lines, pieces, deliveryFee, words }: {
     const { error, status } = await createClient().rpc("make_return", { ...ask, p_key: key, p_method: answer.money === 0 ? null : method, p_expected: answer.money });
     setBusy(false);
     if (!error) {
+      void refreshShop();
       setOpen(false);
       return router.refresh();
     }

@@ -1,14 +1,16 @@
 import "server-only";
+import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export async function getSessionUser() {
+/** Asked once per page, however many parts of it need the answer. */
+export const getSessionUser = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   return user;
-}
+});
 
 export async function requireUser(next: string) {
   const user = await getSessionUser();
@@ -19,9 +21,7 @@ export async function requireUser(next: string) {
 /** Use at the top of every admin page and admin Server Action. */
 export async function requireAdmin() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login?next=/admin");
   const { data: profile } = await supabase
     .from("profiles")

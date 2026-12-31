@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient as createPublicClient, type SupabaseClient } from "@supabase/supabase-js";
 import { esewaReady } from "@/lib/esewa";
@@ -26,15 +27,45 @@ export async function getSettings(client?: SupabaseClient): Promise<StoreSetting
   return { ...settings, esewa_enabled: settings.esewa_enabled && esewaReady() };
 }
 
-export async function getCategories(client?: SupabaseClient): Promise<Category[]> {
-  const supabase = client ?? (await createClient());
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .order("sort_order", { ascending: true });
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
+/** Everything remembered under this name is read again after a price, product or stock was changed. See api/shop/refresh. */
+export const SHOP_TAG = "products";
+
+export const createVisitor = () =>
+  createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+export const getCategories = unstable_cache(
+  async (): Promise<Category[]> => {
+    const { data, error } = await createVisitor().from("categories").select("*").order("sort_order", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+  ["categories"],
+  { revalidate: 60, tags: [SHOP_TAG] },
+);
+
+/**
+ * All products customers can see, newest first, remembered for a minute so pages don't wait for the database.
+ * It reads as a signed-out visitor, so nothing private can end up in the shared copy. Orders and shop sales never use it:
+ * the database checks price and stock again.
+ */
+const getCatalog = cache(unstable_cache(
+  async (): Promise<Product[]> => {
+    const visitor = createVisitor();
+    const all: Product[] = [];
+    const page = 500;
+    for (let from = 0; ; from += page) {
+      const { data, error } = await visitor.from("products").select(PRODUCT_SELECT).eq("is_active", true)
+        .order("created_at", { ascending: false }).order("id").range(from, from + page - 1);
+      if (error) throw new Error(error.message);
+      all.push(...((data ?? []) as unknown as Product[]));
+      if ((data ?? []).length < page) return all;
+    }
+  },
+  ["catalog"],
+  { revalidate: 60, tags: [SHOP_TAG] },
+));
 
 export type ProductSort = "new" | "price_asc" | "price_desc";
 
@@ -48,57 +79,18 @@ export interface ProductQuery {
   categoryId?: string;
 }
 
-/** Strip characters that have meaning inside a PostgREST filter string. */
-function sanitizeSearch(q: string): string {
-  return q.replace(/[%,()*\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+export async function getProducts(opts: ProductQuery = {}): Promise<Product[]> {
+  const q = (opts.q ?? "").replace(/\s+/g, " ").trim().slice(0, 60).toLowerCase();
+  const found = (await getCatalog()).filter((p) =>
+    (!opts.categorySlug || p.categories?.slug === opts.categorySlug)
+    && (!opts.categoryId || p.category_id === opts.categoryId)
+    && (!opts.featured || p.is_featured)
+    && p.id !== opts.excludeId
+    && (!q || [p.name_en, p.name_ne, p.description_en].some((text) => text?.toLowerCase().includes(q))));
+  if (opts.sort === "price_asc") found.sort((a, b) => a.price - b.price);
+  if (opts.sort === "price_desc") found.sort((a, b) => b.price - a.price);
+  return withRatings(opts.limit ? found.slice(0, opts.limit) : found);
 }
-
-export async function getProducts(opts: ProductQuery = {}, client?: SupabaseClient): Promise<Product[]> {
-  const supabase = client ?? (await createClient());
-  let query = supabase.from("products").select(PRODUCT_SELECT).eq("is_active", true);
-
-  let categoryId = opts.categoryId;
-  if (opts.categorySlug) {
-    const { data: cat } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("slug", opts.categorySlug)
-      .maybeSingle();
-    if (!cat) return [];
-    categoryId = cat.id;
-  }
-  if (categoryId) query = query.eq("category_id", categoryId);
-  if (opts.featured) query = query.eq("is_featured", true);
-  if (opts.excludeId) query = query.neq("id", opts.excludeId);
-
-  const q = opts.q ? sanitizeSearch(opts.q) : "";
-  if (q) {
-    query = query.or(
-      `name_en.ilike.%${q}%,name_ne.ilike.%${q}%,description_en.ilike.%${q}%`,
-    );
-  }
-
-  switch (opts.sort) {
-    case "price_asc":
-      query = query.order("price", { ascending: true });
-      break;
-    case "price_desc":
-      query = query.order("price", { ascending: false });
-      break;
-    default:
-      query = query.order("created_at", { ascending: false });
-  }
-  if (opts.limit) query = query.limit(opts.limit);
-
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return withRatings((data ?? []) as unknown as Product[]);
-}
-
-const createVisitor = () =>
-  createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
 /** Stars per product from the reviews shown in the shop, remembered for a minute. */
 const getRatings = unstable_cache(
@@ -131,35 +123,18 @@ export async function withRatings(products: Product[]): Promise<Product[]> {
   });
 }
 
-/**
- * Everything the home page shows, remembered for a minute so visitors don't wait for the database.
- * It reads as a signed-out visitor, so nothing private can end up in the shared copy.
- */
-export const getHomeData = unstable_cache(
-  async () => {
-    const visitor = createVisitor();
-    const [categories, featured, newest, settings] = await Promise.all([
-      getCategories(visitor),
-      getProducts({ featured: true, limit: 12 }, visitor),
-      getProducts({ sort: "new", limit: 40 }, visitor),
-      getSettings(visitor),
-    ]);
-    return { categories, featured, newest, settings };
-  },
-  ["home"],
-  { revalidate: 60 },
-);
+/** Everything the home page shows. */
+export async function getHomeData() {
+  const [categories, featured, newest] = await Promise.all([
+    getCategories(),
+    getProducts({ featured: true, limit: 12 }),
+    getProducts({ sort: "new", limit: 40 }),
+  ]);
+  return { categories, featured, newest };
+}
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select(PRODUCT_SELECT)
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data as unknown as Product) ?? null;
+  return (await getCatalog()).find((p) => p.slug === slug) ?? null;
 }
 
 export function totalStock(p: Pick<Product, "product_variants">): number {

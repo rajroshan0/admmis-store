@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
 import type { SellCopy } from "@/lib/sellCopy";
 
@@ -14,6 +15,7 @@ export default function CancelSale({ id, words }: { id: string; words: SellCopy 
     if (!window.confirm(words.sale.cancelAsk)) return;
     setBusy(true);
     const { error } = await createClient().rpc("shop_cancel_sale", { p_id: id });
+    void refreshShop();
     setBusy(false);
     // Already cancelled, for example after a lost answer: the page shows it.
     setFailed(Boolean(error) && !error!.message.includes("cannot_cancel"));

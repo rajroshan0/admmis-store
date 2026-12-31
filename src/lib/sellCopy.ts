@@ -42,6 +42,14 @@ const copy = {
     mine: "Your sales today",
     none: "No sales yet today.",
     camera: { denied: "The camera is not allowed. Allow it in the browser settings, or type the code.", failed: "The camera could not be opened. Type the code instead.", load: "The scanner could not be loaded. Check the internet, or type the code." },
+    telegram: {
+      title: "Use Telegram",
+      help: "Check prices and sell in the shop's Telegram bot. You need a code only once.",
+      get: "Get my code",
+      how: "Send this to the shop's Telegram bot within 30 minutes. Don't show it to anyone.",
+      failed: "That did not work. Please try again.",
+      setup: "Not ready yet. An admin has to run 014_telegram_staff.sql in Supabase first.",
+    },
     sale: {
       done: "Sale {n}",
       saved: "Saved. The stock is updated.",
@@ -120,6 +128,14 @@ const copy = {
     mine: "आजका तपाईंका बिक्री",
     none: "आज अहिलेसम्म बिक्री छैन।",
     camera: { denied: "क्यामेराको अनुमति छैन। ब्राउजर सेटिङमा अनुमति दिनुहोस्, वा कोड टाइप गर्नुहोस्।", failed: "क्यामेरा खोल्न सकिएन। कोड टाइप गर्नुहोस्।", load: "स्क्यानर खुलेन। इन्टरनेट जाँच्नुहोस्, वा कोड टाइप गर्नुहोस्।" },
+    telegram: {
+      title: "Telegram चलाउनुहोस्",
+      help: "पसलको Telegram बोटमा मूल्य हेर्नुहोस् र बिक्री गर्नुहोस्। कोड एक पटक मात्र चाहिन्छ।",
+      get: "मेरो कोड लिनुहोस्",
+      how: "यो ३० मिनेटभित्र पसलको Telegram बोटमा पठाउनुहोस्। अरू कसैलाई नदेखाउनुहोस्।",
+      failed: "भएन। फेरि प्रयास गर्नुहोस्।",
+      setup: "अझै तयार छैन। पहिले एडमिनले Supabase मा 014_telegram_staff.sql चलाउनुपर्छ।",
+    },
     sale: {
       done: "बिक्री {n}",
       saved: "सेभ भयो। स्टक मिलाइयो।",

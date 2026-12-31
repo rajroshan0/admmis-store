@@ -1,16 +1,15 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { nepalDay, nepalDayStart, variantName } from "@/lib/adminShared";
 import { dailySummary } from "@/lib/dailySummary";
 import { productList } from "@/lib/productList";
 import { allSales } from "@/lib/salesReport";
+import { sameSecret, sharedSecret } from "@/lib/sharedSecret";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({ secret: z.string().max(200), days: z.number().int().min(1).max(3660) });
-const hash = (text: string) => createHash("sha256").update(text).digest();
 const answer = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 const HEADER = ["Sale", "Date", "Time", "Where", "City", "Sold by", "Items", "Pieces", "Subtotal", "Discount", "Delivery", "Total", "Payment", "Payment status", "Status", "Given back", "Counts in the report"];
@@ -20,11 +19,11 @@ const HEADER = ["Sale", "Date", "Time", "Where", "City", "Sold by", "Items", "Pi
  * It asks with the same secret the website uses for emails. Customers' names, phones and addresses are never in the answer.
  */
 export async function POST(request: Request) {
-  const secret = process.env.BILL_EMAIL_SECRET?.trim();
+  const secret = sharedSecret();
   if (!secret) return answer({ error: "off" }, 503);
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return answer({ error: "invalid" }, 400);
-  if (!timingSafeEqual(hash(body.data.secret), hash(secret))) return answer({ error: "wrong_secret" }, 401);
+  if (!sameSecret(body.data.secret, secret)) return answer({ error: "wrong_secret" }, 401);
   try {
     const supabase = createAdminClient();
     // The summary also needs yesterday.

@@ -1,5 +1,8 @@
 import "server-only";
-import { withRatings } from "@/lib/data";
+import { unstable_cache } from "next/cache";
+import { cookies } from "next/headers";
+import { getSessionUser } from "@/lib/auth";
+import { createVisitor, withRatings } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { REVIEW_COLUMNS, type Review } from "@/lib/reviews";
 import type { Product } from "@/shared/types";
@@ -15,10 +18,27 @@ export interface ProductReviews {
   setupNote: boolean;
 }
 
+/** What everybody may read, remembered for a minute. */
+const getShownReviews = unstable_cache(
+  async (productId: string): Promise<Review[]> => {
+    const { data, error } = await createVisitor().from("reviews").select(REVIEW_COLUMNS).eq("product_id", productId).eq("status", "shown")
+      .order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(100);
+    if (error) throw new Error(error.message);
+    return data as Review[];
+  },
+  ["shown-reviews"],
+  { revalidate: 60 },
+);
+
 export async function getReviews(productId: string): Promise<ProductReviews> {
+  // Visitors who are not signed in don't wait for the database. Customers always see their own review and likes at once.
+  if (!(await cookies()).getAll().some((c) => /^sb-.+-auth-token/.test(c.name))) {
+    const shown = await getShownReviews(productId).catch(() => []);
+    return { shown, mine: null, canReview: false, liked: [], userId: null, setupNote: false };
+  }
   const supabase = await createClient();
-  const [{ data: { user } }, { data, error }] = await Promise.all([
-    supabase.auth.getUser(),
+  const [user, { data, error }] = await Promise.all([
+    getSessionUser(),
     supabase.from("reviews").select(REVIEW_COLUMNS).eq("product_id", productId).eq("status", "shown")
       .order("like_count", { ascending: false }).order("created_at", { ascending: false }).limit(100),
   ]);

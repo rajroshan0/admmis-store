@@ -8,6 +8,7 @@ import { aiFashionLimits, isAiFashionEnabled, isAiFashionShown } from "@/lib/aiF
 import { getSessionUser } from "@/lib/auth";
 import { getLang } from "@/lib/lang";
 import { isPersonalTryOnEnabled } from "@/lib/personalTryonServer";
+import { shopChatCopy } from "@/lib/shopChatCopy";
 import { tryOnCopy } from "@/lib/tryonCopy";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default async function AiFashionPage() {
           taste={taste}
           labels={labels}
           photoLabels={tryOnCopy(lang)}
+          askShop={shopChatCopy(lang).title}
         />
       </div>
     </div>

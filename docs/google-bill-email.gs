@@ -1,8 +1,10 @@
 /**
  * The shop's helper at Google. It lives at script.google.com, not on the website, and does three things:
  *  1. sends bills and new-order emails from the shop's Gmail   (docs/bill-email.md)
- *  2. copies all sales and products into a Google Sheet, every hour (docs/sheet-and-telegram.md)
- *  3. sends a summary of the day to Telegram, around 9 pm (docs/sheet-and-telegram.md)
+ *  2. copies all sales and products into a Google Sheet, every 15 minutes (docs/sheet-and-telegram.md)
+ *  3. brings new prices and new products from that Sheet to the website   (docs/sheet-and-telegram.md)
+ *  4. sends a summary of the day to Telegram, around 9 pm                 (docs/sheet-and-telegram.md)
+ *  5. switches on the Telegram bot for staff: prices and selling          (docs/sheet-and-telegram.md)
  */
 var SITE = "https://fashion.admmis.org";
 var NEPAL = "Asia/Kathmandu";
@@ -55,7 +57,7 @@ function answer(result) {
 
 // ─── Google Sheet ───────────────────────────────────────────────────────────
 
-/** Run this once. It makes the Sheet, fills it, and copies new sales every hour from then on. */
+/** Run this once. It makes the Sheet, fills it, and copies new sales every 15 minutes from then on. It is fine to run it again. */
 function startSheet() {
   var store = PropertiesService.getScriptProperties();
   if (!store.getProperty("SHEET_ID")) {
@@ -66,7 +68,9 @@ function startSheet() {
   }
   store.deleteProperty("SHEET_FULL");
   copySales();
-  everyTime("copySales").everyHours(1).create();
+  everyTime("copySales").everyMinutes(15).create();
+  removeTimers("onSheetEdit");
+  ScriptApp.newTrigger("onSheetEdit").forSpreadsheet(store.getProperty("SHEET_ID")).onEdit().create();
   Logger.log("Your Sheet: " + SpreadsheetApp.openById(store.getProperty("SHEET_ID")).getUrl());
 }
 
@@ -104,6 +108,8 @@ function copySales() {
     }
     store.setProperty("SHEET_FULL", "1");
     copyProducts(book, data.products);
+    copyPrices(book, data.products);
+    prepareNew(book, data.products.categories);
   } finally {
     lock.releaseLock();
   }
@@ -136,17 +142,167 @@ function asText(value) {
   return typeof value === "string" && /^\d/.test(value) ? "'" + value : plain(value);
 }
 
+// ─── From the Sheet to the website ──────────────────────────────────────────
+
+var PRICES = "Change prices", NEW = "New products", YELLOW = "#fff9db";
+var PRICE_HEAD = ["ID", "Product", "Category", "Price now", "Old price now", "Cost now", "Profit now", "On the website", "New price", "New old price", "New cost", "Show (Yes / Hidden)", "Status", "Answer"];
+var NEW_HEAD = ["Name", "Category", "Price", "Old price", "Cost", "Sizes (S, M, L)", "Colours (Black, Red)", "Pieces of each", "Description", "Status", "Answer", "Add photos here", "ID"];
+
+/** One line per product. The white cells are what the website has now; the yellow ones are left alone. */
+function copyPrices(book, products) {
+  var sheet = book.getSheetByName(PRICES) || book.insertSheet(PRICES);
+  if (sheet.getLastRow() === 0) {
+    head(sheet, PRICE_HEAD);
+    sheet.hideColumns(1);
+    choices(sheet, 12, ["Yes", "Hidden"]);
+    choices(sheet, 13, ["Update"]);
+    sheet.getRange(2, 9, sheet.getMaxRows() - 1, 5).setBackground(YELLOW);
+  }
+  var wanted = {}, seen = {};
+  products.prices.forEach(function (line) { wanted[line[0]] = line; });
+  var last = sheet.getLastRow();
+  var now = last > 1 ? sheet.getRange(2, 1, last - 1, 8).getValues() : [];
+  // From the bottom up, so that removing a line doesn't move the ones still to come.
+  for (var i = now.length - 1; i >= 0; i--) {
+    if (!now[i][0]) continue;
+    var line = wanted[now[i][0]];
+    if (!line || seen[line[0]]) sheet.deleteRow(i + 2);
+    else {
+      seen[line[0]] = true;
+      if (now[i].join("|") !== line.join("|")) sheet.getRange(i + 2, 1, 1, 8).setValues([line.map(asText)]);
+    }
+  }
+  var fresh = products.prices.filter(function (line) { return !seen[line[0]]; });
+  if (fresh.length) {
+    var at = sheet.getLastRow() + 1, rows = sheet.getMaxRows();
+    if (rows < at + fresh.length - 1) sheet.insertRowsAfter(rows, at + fresh.length - 1 - rows);
+    sheet.getRange(at, 1, fresh.length, 8).setValues(fresh.map(function (line) { return line.map(asText); }));
+  }
+}
+
+function prepareNew(book, categories) {
+  var sheet = book.getSheetByName(NEW);
+  if (!sheet) {
+    sheet = book.insertSheet(NEW);
+    head(sheet, NEW_HEAD);
+    sheet.hideColumns(13);
+    // Sizes like 4-5 stay text. Google would make a date of them.
+    sheet.getRange(2, 6, sheet.getMaxRows() - 1, 2).setNumberFormat("@");
+    choices(sheet, 10, ["Create"]);
+    sheet.getRange(2, 1, sheet.getMaxRows() - 1, 10).setBackground(YELLOW);
+  }
+  choices(sheet, 2, categories);
+}
+
+function head(sheet, names) {
+  sheet.getRange(1, 1, 1, names.length).setValues([names]).setFontWeight("bold");
+  sheet.setFrozenRows(1);
+}
+
+function choices(sheet, column, list) {
+  var rule = SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(true).build();
+  sheet.getRange(2, column, sheet.getMaxRows() - 1, 1).setDataValidation(rule);
+}
+
+/** Google runs this after every change in the Sheet. Only the words Update and Create under Status do something. */
+function onSheetEdit(e) {
+  var sheet = e.range.getSheet(), page = sheet.getName();
+  if (page !== PRICES && page !== NEW) return;
+  var status = page === PRICES ? 13 : 10;
+  if (e.range.getColumn() > status || e.range.getLastColumn() < status || e.range.getLastRow() < 2) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    // Several lines at once also work, for example after filling down.
+    for (var row = Math.max(2, e.range.getRow()); row <= e.range.getLastRow(); row++) {
+      var word = String(sheet.getRange(row, status, 1, 1).getValues()[0][0]).trim().toLowerCase();
+      if (page === PRICES && word === "update") sendPrice(sheet, row);
+      if (page === NEW && word === "create") sendNew(sheet, row);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function sendPrice(sheet, row) {
+  var v = sheet.getRange(row, 1, 1, 12).getValues()[0];
+  if (!v[0]) return tellRow(sheet, row, 13, "Not saved", "This line has no product.");
+  var result = change({ action: "update", id: v[0], price: v[8], old_price: v[9], cost: v[10], show: v[11] });
+  if (result.ok) {
+    sheet.getRange(row, 1, 1, 8).setValues([result.line.map(asText)]);
+    sheet.getRange(row, 9, 1, 4).clearContent();
+  }
+  tellRow(sheet, row, 13, result.ok ? "Saved" : "Not saved", result.ok ? "On the website since " + clock() : result.message);
+}
+
+function sendNew(sheet, row) {
+  var v = sheet.getRange(row, 1, 1, 13).getValues()[0], id = v[12];
+  // The number of the new product is written down first. When the internet stops, asking again doesn't make a second one.
+  if (!id) {
+    id = Utilities.getUuid();
+    sheet.getRange(row, 13, 1, 1).setValues([[id]]);
+    SpreadsheetApp.flush();
+  }
+  var result = change({
+    action: "create", id: id, name: v[0], category: v[1], price: v[2], old_price: v[3], cost: v[4], sizes: v[5], colours: v[6], pieces: v[7], description: v[8],
+  });
+  if (result.ok) sheet.getRange(row, 12, 1, 1).setValues([[result.link]]);
+  tellRow(sheet, row, 10, result.ok ? "Created" : "Not created", result.ok ? "Hidden for now. Add photos, then show it. " + clock() : result.message);
+}
+
+function change(body) {
+  try {
+    return callSite("sheet", body);
+  } catch (error) {
+    return { ok: false, message: String(error.message || error) + " Choose the status again to retry." };
+  }
+}
+
+function tellRow(sheet, row, status, word, answer) {
+  sheet.getRange(row, status, 1, 2).setValues([[word, answer]]);
+}
+
+function clock() {
+  return Utilities.formatDate(new Date(), NEPAL, "d MMM, HH:mm");
+}
+
 // ─── Telegram ───────────────────────────────────────────────────────────────
 
 /** Run this once, after you pressed Start in the chat with your bot. The summary then goes to that chat. */
 function connectTelegram() {
+  var store = PropertiesService.getScriptProperties(), staffBot = store.getProperty("STAFF_BOT");
+  // Telegram brings messages either to the website or to this function, not to both.
+  if (staffBot) telegram("deleteWebhook", {});
   var chats = telegram("getUpdates", {}).filter(function (u) { return u.message; }).map(function (u) { return u.message.chat; });
   if (!chats.length) throw new Error("Open your bot in Telegram, press Start or write it a message, then run this again.");
   var chat = chats[chats.length - 1];
-  PropertiesService.getScriptProperties().setProperty("TELEGRAM_CHAT", String(chat.id));
+  store.setProperty("TELEGRAM_CHAT", String(chat.id));
+  if (staffBot) startStaffBot();
   everyTime("dailySummary").inTimezone(NEPAL).atHour(21).nearMinute(0).everyDays(1).create();
   tell("Connected. The summary of the day comes here every evening, around 9 pm.");
   Logger.log("Connected to: " + (chat.title || [chat.first_name, chat.last_name].filter(String).join(" ")) + ". If this is not you, write to your bot and run this again.");
+}
+
+/** Run this once. After that the website answers your staff in the bot: prices, stock and sales. */
+function startStaffBot() {
+  var store = PropertiesService.getScriptProperties(), secret = store.getProperty("SECRET");
+  if (!secret) throw new Error("Run setup first.");
+  telegram("setWebhook", {
+    url: SITE + "/api/telegram", secret_token: sha256("telegram:" + secret), allowed_updates: ["message", "callback_query"], max_connections: 5, drop_pending_updates: true,
+  });
+  store.setProperty("STAFF_BOT", "1");
+  Logger.log("The staff bot is on: https://t.me/" + telegram("getMe", {}).username);
+}
+
+/** Run this to switch the staff bot off. The summary of the day still comes. */
+function stopStaffBot() {
+  telegram("deleteWebhook", { drop_pending_updates: true });
+  PropertiesService.getScriptProperties().deleteProperty("STAFF_BOT");
+  Logger.log("The staff bot is off.");
+}
+
+function sha256(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text).map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
 }
 
 /** Google runs this every evening. */
@@ -189,16 +345,22 @@ function telegram(method, body) {
 
 // ─── Used by both ───────────────────────────────────────────────────────────
 
-/** Sales of the last days from the website. It may be asleep, so it gets a few tries. */
+/** Sales of the last days from the website. */
 function askSite(days) {
+  return callSite("sales-feed", { days: days });
+}
+
+/** The website may be asleep, so it gets a few tries. Asking twice never changes anything twice. */
+function callSite(path, body) {
   var secret = PropertiesService.getScriptProperties().getProperty("SECRET");
   if (!secret) throw new Error("Run setup first.");
+  body.secret = secret;
   var problem;
   for (var i = 0; i < 4; i++) {
     if (i) Utilities.sleep(15000);
     try {
-      var response = UrlFetchApp.fetch(SITE + "/api/shop/sales-feed", {
-        method: "post", contentType: "application/json", payload: JSON.stringify({ secret: secret, days: days }), muteHttpExceptions: true,
+      var response = UrlFetchApp.fetch(SITE + "/api/shop/" + path, {
+        method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true,
       });
       var code = response.getResponseCode();
       if (code === 200) return JSON.parse(response.getContentText());
@@ -210,13 +372,17 @@ function askSite(days) {
     if (code === 401) throw new Error("BILL_EMAIL_SECRET in Render is not the secret of this script. Run setup to see it.");
     if (code === 404) throw new Error("The website does not have this part yet. Push the newest version first.");
   }
-  throw new Error("No sales received: " + problem);
+  throw new Error("No answer from the website: " + problem);
 }
 
 /** A new timer for one function, in place of its old one. */
 function everyTime(name) {
+  removeTimers(name);
+  return ScriptApp.newTrigger(name).timeBased();
+}
+
+function removeTimers(name) {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === name) ScriptApp.deleteTrigger(t);
   });
-  return ScriptApp.newTrigger(name).timeBased();
 }

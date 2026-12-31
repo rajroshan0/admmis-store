@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ProductImage from "@/components/ProductImage";
 import { saveError, variantName } from "@/lib/adminShared";
+import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
 import { formatNPR } from "@/shared/format";
 import type { Product } from "@/shared/types";
@@ -80,6 +81,7 @@ export default function StockTable({ products, costs }: { products: Product[]; c
         else delete left[key];
       }
     }
+    await refreshShop();
     setEdits(left);
     setBusy(false);
     setMessage(problems.length > 0 ? { ok: false, text: [...new Set(problems)].join(" ") } : { ok: true, text: "Saved." });

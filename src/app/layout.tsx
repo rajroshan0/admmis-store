@@ -11,6 +11,7 @@ import { CartProvider } from "@/components/CartProvider";
 import { LangProvider } from "@/components/LangProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import { isAiFashionShown } from "@/lib/aiFashionServer";
+import { getSessionUser } from "@/lib/auth";
 import { getLang } from "@/lib/lang";
 import { site } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -47,16 +48,15 @@ export const viewport: Viewport = {
 
 async function loadHeaderUser(): Promise<HeaderUser | null> {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (!user) return null;
-    const [{ data: profile }, { data: staff }] = await Promise.all([
+    const supabase = await createClient();
+    const [{ data: profile }, { data: staff }, { data: chat }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
       supabase.from("shop_staff").select("user_id").eq("user_id", user.id).maybeSingle(),
+      supabase.from("shop_chats").select("last_at, last_from_shop, customer_seen_at").eq("user_id", user.id).maybeSingle(),
     ]);
-    return { isAdmin: profile?.role === "admin", isStaff: Boolean(staff), avatarPath: profile?.avatar_path ?? null };
+    return { isAdmin: profile?.role === "admin", isStaff: Boolean(staff), avatarPath: profile?.avatar_path ?? null, newAnswer: Boolean(chat?.last_from_shop && Date.parse(chat.last_at) > Date.parse(chat.customer_seen_at)) };
   } catch {
     return null; // Supabase not configured yet, or temporarily unreachable
   }

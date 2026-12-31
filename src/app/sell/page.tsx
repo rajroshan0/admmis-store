@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import NeedsCodes from "@/components/admin/NeedsCodes";
+import TelegramCode from "@/components/sell/TelegramCode";
 import SellDesk from "@/components/sell/SellDesk";
 import { nepalDayStart } from "@/lib/adminShared";
 import { requireStaff } from "@/lib/auth";
@@ -47,6 +48,7 @@ export default async function SellPage({ searchParams }: { searchParams: Promise
               </ul>
             )}
           </section>
+          <TelegramCode words={words.telegram} />
         </>
       )}
     </div>

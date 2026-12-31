@@ -1,5 +1,7 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { SHOP_TAG } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { esewaReady, prepareEsewaPayment } from "@/lib/esewa";
 import { alertNewOrder } from "@/lib/orderAlert";
@@ -93,6 +95,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: mapped.code, name: mapped.name }, { status: mapped.status });
   }
 
+  revalidateTag(SHOP_TAG);
   const order = data as { id: string; order_number: number; total: number };
 
   if (paymentMethod === "esewa") {
