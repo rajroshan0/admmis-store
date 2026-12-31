@@ -6,6 +6,7 @@ import AddToCart from "@/components/AddToCart";
 import { CommentIcon, ReturnIcon, TruckIcon } from "@/components/Icons";
 import FavouriteButton from "@/components/FavouriteButton";
 import ProductCard from "@/components/ProductCard";
+import { ProductColor } from "@/components/ProductColor";
 import Reviews from "@/components/reviews/Reviews";
 import { average } from "@/lib/reviews";
 import { getReviews } from "@/lib/reviewsServer";
@@ -100,8 +101,9 @@ export default async function ProductPage({ params, searchParams }: {
         )}
       </nav>
 
+      <ProductColor key={`${product.id}-${wanted}`} start={wanted ?? null}>
       <div className="grid gap-8 md:grid-cols-2 lg:gap-14">
-        <ProductGallery key={product.id} productId={product.id} name={name} images={product.images} />
+        <ProductGallery productId={product.id} name={name} images={product.images} photoColors={product.image_colors} />
 
         {/* Details */}
         <div>
@@ -118,7 +120,7 @@ export default async function ProductPage({ params, searchParams }: {
             )}
           </p>
 
-          <AddToCart key={`${product.id}-${wanted}`} product={product} wantedColor={wanted} />
+          <AddToCart product={product} wantedColor={wanted} />
           <FavouriteButton productId={product.id} name={name} wide />
           <Link href={`/ai-fashion/shop?about=${product.slug}`} rel="nofollow" className="btn-ghost mt-3 w-full"><CommentIcon width={20} height={20} />{shopChatCopy(lang).askPhoto}</Link>
           <ul className="mt-5 space-y-2 text-sm text-ink-soft">
@@ -136,6 +138,7 @@ export default async function ProductPage({ params, searchParams }: {
           )}
         </div>
       </div>
+      </ProductColor>
 
       <Reviews key={product.id} productId={product.id} slug={product.slug} data={reviews} />
       {reviews.setupNote && (

@@ -27,6 +27,7 @@ const GROUPS: { title: string | null; links: { href: string; label: string; coun
       { href: "/admin/products", label: "Products" },
       { href: "/admin/stock", label: "Stock and prices" },
       { href: "/admin/labels", label: "Price labels" },
+      { href: "/admin/front-page", label: "Front page" },
     ],
   },
   {

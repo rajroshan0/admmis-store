@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cardWearer, modelsFor, photoStatus, placeOf, sourcePhotos, type AiPhoto, type PhotoKind } from "@/lib/aiPhotos";
 import { saveError } from "@/lib/adminShared";
+import { photoOf, type PhotoColors } from "@/lib/colorPhotos";
 import { promptToCopy } from "@/lib/photoPrompts";
 import { resizeImage } from "@/lib/resizeImage";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +13,8 @@ export interface Photos {
   images: string[];
   worn: string | null;
   rail: string | null;
+  /** Photo address → the colour it shows. */
+  tags: PhotoColors;
 }
 type Change = (update: (now: Photos) => Photos) => void;
 
@@ -108,13 +111,13 @@ export default function PhotoPlaces({ photos, onChange, category, colors, produc
   const current = (place: Place) =>
     place.kind === "card" ? photos.images.find((url) => cardWearer(url) === place.wearer) ?? null : photos[place.kind];
 
-  function put(place: Place, url: string | null) {
+  function put(place: Place, url: string | null, shows: string | null = null) {
     onChange((now) => {
       if (place.kind !== "card") return { ...now, [place.kind]: url };
       const at = now.images.findIndex((x) => cardWearer(x) === place.wearer);
       const images = now.images.filter((x) => x !== url && cardWearer(x) !== place.wearer);
       if (url) images.splice(at < 0 ? images.length : at, 0, url);
-      return { ...now, images };
+      return { ...now, images, ...(url && shows && { tags: { ...now.tags, [url]: shows } }) };
     });
   }
 
@@ -187,6 +190,23 @@ export default function PhotoPlaces({ photos, onChange, category, colors, produc
     }
   }
 
+  /** Which colour a photo shows. Only asked when there is a choice. */
+  const tag = (url: string) => colors.length > 1 && (
+    <label className="mt-1.5 block">
+      <span className="sr-only">Colour in this photo</span>
+      <select
+        className={`min-h-[44px] w-full rounded-lg border bg-white px-2 text-sm ${colorOf(url) ? "border-ink font-medium" : "border-line text-ink-soft"}`}
+        value={colorOf(url)}
+        onChange={(e) => onChange((now) => ({ ...now, tags: { ...now.tags, [url]: e.target.value } }))}
+      >
+        <option value="">Which colour?</option>
+        {colors.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    </label>
+  );
+  const colorOf = (url: string) => colors.find((c) => c.toLowerCase() === photos.tags[url]?.trim().toLowerCase()) ?? "";
+  const missing = colors.length > 1 && photos.images.length > 0 ? colors.filter((c) => !photoOf({ images: photos.images, image_colors: photos.tags }, c)) : [];
+
   const isMain = (url: string) => photos.images[0] === url;
   const makeMain = (url: string) => onChange((now) => ({ ...now, images: [url, ...now.images.filter((x) => x !== url)] }));
   const jobOf = (place: Place) => jobs.find((j) => placeOf(j.kind, j.wearer) === place.key && (j.url === null || j.url !== current(place)));
@@ -199,6 +219,12 @@ export default function PhotoPlaces({ photos, onChange, category, colors, produc
       <div>
         <h3 className="font-semibold">Photos of the product</h3>
         <p className="mb-3 text-sm text-ink-soft">Your own real photos. You can choose many at once. The AI copies the clothes from the first three.</p>
+        {colors.length > 1 && photos.images.length > 0 && (
+          <p className="mb-3 rounded-xl bg-sand/60 px-4 py-3 text-sm">
+            <b>Choose the colour under each photo.</b> When a customer taps that colour, they see that photo. Leave it empty when a photo shows all colours.
+            {missing.length > 0 && <> <span className="font-medium text-brand-dark">No photo yet for: {missing.join(", ")}.</span></>}
+          </p>
+        )}
         <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5">
           {products.map((src) => (
             <li key={src} className="text-sm">
@@ -207,6 +233,7 @@ export default function PhotoPlaces({ photos, onChange, category, colors, produc
                 <img src={src} alt="" className="h-full w-full object-cover" />
                 {isMain(src) && main}
               </div>
+              {tag(src)}
               <div className="flex flex-wrap gap-x-3">
                 {!isMain(src) && <button type="button" className="studio-link !text-sm" onClick={() => makeMain(src)}>Make main</button>}
                 <button type="button" className="studio-link !text-sm" onClick={() => onChange((now) => ({ ...now, images: now.images.filter((x) => x !== src) }))}>Remove</button>
@@ -269,9 +296,10 @@ export default function PhotoPlaces({ photos, onChange, category, colors, produc
                     {!suggested && url && isMain(url) && main}
                     {suggested && <span className="absolute left-2 top-2 rounded-full bg-marigold px-2.5 py-1 text-xs font-semibold text-night">New from AI</span>}
                   </div>
+                  {!suggested && url && place.kind === "card" && tag(url)}
                   {suggested ? (
                     <div className="flex flex-wrap gap-x-4">
-                      <button type="button" className="studio-link !text-sm" onClick={() => put(place, suggested)}>Use this</button>
+                      <button type="button" className="studio-link !text-sm" onClick={() => put(place, suggested, job!.color)}>Use this</button>
                       <button type="button" disabled={wait} className="studio-link !text-sm" onClick={() => forget(job!)}>Don’t use</button>
                     </div>
                   ) : (

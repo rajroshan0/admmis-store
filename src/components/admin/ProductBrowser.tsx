@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 import ProductImage from "@/components/ProductImage";
 import { stockOf } from "@/lib/card";
-import { GARMENTS } from "@/lib/looks";
+import { colorsWithoutPhoto } from "@/lib/colorPhotos";
+import { wornPhoto } from "@/lib/frontPage";
 import { wearerOf } from "@/lib/tryon";
 import { formatNPR } from "@/shared/format";
 import type { Product } from "@/shared/types";
 import { VIEW_COOKIE, type View } from "@/lib/productView";
 
 const missesLanding = (p: Product) =>
-  wearerOf(p.categories?.slug) !== null && !p.studio_worn && !GARMENTS.some((g) => g.slug === p.slug && g.worn);
+  wearerOf(p.categories?.slug) !== null && !wornPhoto(p);
 
 const FILTERS: { label: string; test: (p: Product) => boolean }[] = [
   { label: "All", test: () => true },
@@ -19,6 +20,8 @@ const FILTERS: { label: string; test: (p: Product) => boolean }[] = [
   { label: "Hidden", test: (p) => !p.is_active },
   { label: "No photo", test: (p) => p.images.length === 0 },
   { label: "No landing page photo", test: missesLanding },
+  // Only once the shop can remember the colour of a photo.
+  { label: "Colour without a photo", test: (p) => !!p.image_colors && p.images.length > 0 && colorsWithoutPhoto(p).length > 0 },
 ];
 
 const VIEWS: { view: View; label: string; icon: React.ReactNode }[] = [

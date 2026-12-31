@@ -32,6 +32,7 @@ export const variantName = (v: { size: string | null; color: string | null }) =>
 
 /** A plain sentence for a failed save. */
 export function saveError(error: { code?: string; message?: string }) {
+  if (/image_colors|set_front_page/.test(error.message ?? "")) return "This part needs the new database file first (017_colour_photos_front_page.sql).";
   if (error.code === "PGRST205" || error.code === "42P01" || error.code === "PGRST204" || error.code === "42703") {
     return "This part needs the new database files first (006_admin_area.sql and 007_favourites_reviews.sql).";
   }

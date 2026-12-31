@@ -9,6 +9,7 @@ import { useLang } from "@/components/LangProvider";
 import type { StylistAnswer } from "@/lib/aiFashion";
 import type { AiFashionCopy } from "@/lib/aiFashionCopy";
 import { bySize, LOW_STOCK, stockOf } from "@/lib/card";
+import { photoOf } from "@/lib/colorPhotos";
 import { productHref } from "@/lib/tryon";
 import { formatNPR, productName } from "@/shared/format";
 import type { Product } from "@/shared/types";
@@ -63,7 +64,7 @@ function OutfitCard({ product, color, labels }: { product: Product; color: strin
     if (!variant) return;
     cart.add({
       variantId: variant.id, productId: product.id, slug: product.slug, name_en: product.name_en, name_ne: product.name_ne,
-      price: product.price, size: variant.size, color: variant.color, image: product.images[0] ?? null, quantity: 1, maxStock: variant.stock,
+      price: product.price, size: variant.size, color: variant.color, image: photoOf(product, variant.color) ?? product.images[0] ?? null, quantity: 1, maxStock: variant.stock,
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
@@ -72,7 +73,7 @@ function OutfitCard({ product, color, labels }: { product: Product; color: strin
   return (
     <li className="flex gap-3 rounded-2xl border border-line bg-white p-3 sm:gap-4">
       <Link href={productHref(product.slug, color)} tabIndex={-1} aria-hidden="true" className="relative h-32 w-24 shrink-0 overflow-hidden rounded-xl bg-sand">
-        <ProductImage src={product.images[0]} alt="" initial={name} sizes="6rem" />
+        <ProductImage src={photoOf(product, color) ?? product.images[0]} alt="" initial={name} sizes="6rem" />
       </Link>
       <div className="min-w-0 flex-1">
         <h3 className="font-sans text-[15px] font-semibold leading-snug">{name}</h3>

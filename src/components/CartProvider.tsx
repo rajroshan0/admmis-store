@@ -87,10 +87,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       stock: number;
       products: { price: number; is_active: boolean; images: string[] } | { price: number; is_active: boolean; images: string[] }[];
     };
-    const byId = new Map<string, { stock: number; price: number; active: boolean; image: string | null }>();
+    const byId = new Map<string, { stock: number; price: number; active: boolean; images: string[] }>();
     for (const row of data as unknown as Row[]) {
       const p = Array.isArray(row.products) ? row.products[0] : row.products;
-      if (p) byId.set(row.id, { stock: row.stock, price: p.price, active: p.is_active, image: p.images?.[0] ?? null });
+      if (p) byId.set(row.id, { stock: row.stock, price: p.price, active: p.is_active, images: p.images ?? [] });
     }
 
     let didChange = false;
@@ -103,7 +103,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       const quantity = Math.min(l.quantity, fresh.stock);
       if (quantity !== l.quantity || fresh.price !== l.price || fresh.stock !== l.maxStock) didChange = true;
-      next.push({ ...l, price: fresh.price, maxStock: fresh.stock, quantity, image: fresh.image ?? l.image });
+      next.push({ ...l, price: fresh.price, maxStock: fresh.stock, quantity, image: l.image && fresh.images.includes(l.image) ? l.image : fresh.images[0] ?? l.image });
     }
     if (didChange) {
       dispatch({ type: "replaceAll", lines: next });

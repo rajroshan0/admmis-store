@@ -6,6 +6,9 @@ import { useMemo, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { useLang } from "@/components/LangProvider";
 import { CheckIcon, MinusIcon, PlusIcon } from "@/components/Icons";
+import { useProductColor } from "@/components/ProductColor";
+import ProductImage from "@/components/ProductImage";
+import { photoOf } from "@/lib/colorPhotos";
 import { MAX_QTY_PER_LINE } from "@/shared/cart";
 import type { Product } from "@/shared/types";
 
@@ -20,6 +23,7 @@ export default function AddToCart({ product, wantedColor }: { product: Product; 
   const { t } = useLang();
   const cart = useCart();
   const router = useRouter();
+  const { show } = useProductColor();
   const variants = useMemo(() => product.product_variants ?? [], [product.product_variants]);
 
   const sizes = useMemo(() => [...new Set(variants.map((v) => v.size).filter((s): s is string => !!s))], [variants]);
@@ -74,7 +78,7 @@ export default function AddToCart({ product, wantedColor }: { product: Product; 
       price: product.price,
       size: selected.size,
       color: selected.color,
-      image: product.images[0] ?? null,
+      image: photoOf(product, selected.color) ?? product.images[0] ?? null,
       quantity: Math.min(qty, selected.stock - inCart),
       maxStock: selected.stock,
     });
@@ -108,7 +112,11 @@ export default function AddToCart({ product, wantedColor }: { product: Product; 
                   aria-pressed={size === s}
                   onClick={() => {
                     setSize(s);
-                    if (needsColor) setColor(colorFor(s, color));
+                    if (needsColor) {
+                      const next = colorFor(s, color);
+                      setColor(next);
+                      if (next && next !== color) show(next);
+                    }
                     setQty(1);
                   }}
                   className={`chip min-w-[3rem] justify-center disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${
@@ -126,9 +134,10 @@ export default function AddToCart({ product, wantedColor }: { product: Product; 
       {needsColor && (
         <fieldset>
           <legend className="label">{t("product.color")}</legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             {colors.map((c) => {
               const out = stockFor(null, c) === 0;
+              const photo = photoOf(product, c);
               return (
                 <button
                   key={c}
@@ -137,14 +146,18 @@ export default function AddToCart({ product, wantedColor }: { product: Product; 
                   aria-pressed={color === c}
                   onClick={() => {
                     setColor(c);
+                    show(c);
                     if (needsSize) setSize(sizeFor(c, size));
                     setQty(1);
                   }}
-                  className={`chip disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${
-                    color === c ? "chip-active" : ""
-                  }`}
+                  className={
+                    photo
+                      ? `w-[4.75rem] overflow-hidden rounded-xl border-2 bg-white text-center text-xs font-medium transition disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${color === c ? "border-ink" : "border-line hover:border-ink-mute"}`
+                      : `chip disabled:cursor-not-allowed disabled:text-ink-mute disabled:line-through disabled:opacity-60 ${color === c ? "chip-active" : ""}`
+                  }
                 >
-                  {c}
+                  {photo && <span className="relative block aspect-[4/5] w-full bg-sand"><ProductImage src={photo} alt="" sizes="76px" /></span>}
+                  <span className={photo ? "block truncate px-1 py-1.5" : ""}>{c}</span>
                 </button>
               );
             })}

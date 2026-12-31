@@ -21,7 +21,7 @@ import { formatNPR, pickLang, productName } from "@/shared/format";
 const ROW = 4;
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ try?: string; item?: string }> }) {
-  const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest }] = await Promise.all([
+  const [{ lang, t }, { categories, featured: allFeatured, newest: allNewest, front }] = await Promise.all([
     getT(),
     getHomeData(),
   ]);
@@ -35,15 +35,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const heroPhoto = heroImagePath();
 
   const { try: asked, item } = await searchParams;
-  const listed = [...allNewest, ...allFeatured];
+  const listed = [...front, ...allNewest, ...allFeatured];
   // A card's "Try on" button can ask for a product that isn't in the lists above.
   const wanted = item && !listed.some((p) => p.slug === item) ? await getProductBySlug(String(item)) : null;
 
-  // The rail: garments with their own cut-out first, then any other Women or Men product with a photo and stock.
+  // The rail: clothes chosen under Admin, Front page. Then garments with their own cut-out first, then any other Women or Men product with a photo and stock.
   const rail = [...new Map([...(wanted ? [wanted] : []), ...listed].map((p) => [p.slug, p])).values()].flatMap((product) => {
     const cutOut = GARMENTS.findIndex((g) => g.slug === product.slug);
     const wearer = wearerOf(product.categories?.slug);
-    if (!wearer || (cutOut < 0 && (!product.images[0] || stockOf(product) === 0))) return [];
+    const chosen = Boolean(product.landing_order);
+    if (!wearer || (chosen && stockOf(product) === 0) || (cutOut < 0 && (!product.images[0] || stockOf(product) === 0))) return [];
     return [{
       ...(GARMENTS[cutOut] ?? { slug: product.slug, rail: product.images[0], width: 7, height: 9, card: true }),
       // Pictures made in the admin area replace the ones above.
@@ -55,10 +56,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       soldOut: stockOf(product) === 0,
       wearer,
       colors: tryOnColors(product),
-      order: cutOut >= 0 ? cutOut : product.slug === item || product.studio_worn ? GARMENTS.length : GARMENTS.length + 1,
+      chosen,
+      order: chosen ? product.landing_order! - 100 : cutOut >= 0 ? cutOut : product.slug === item || product.studio_worn ? GARMENTS.length : GARMENTS.length + 1,
     }];
   });
   const garments = rail.sort((a, b) => a.order - b.order).slice(0, 12);
+  // Somebody pressed "Try on" for this one, so it always gets a place.
+  const asking = rail.find((g) => g.slug === item);
+  if (asking && !garments.includes(asking)) garments[garments.length - 1] = asking;
   const tryOnReady = isPersonalTryOnEnabled();
   const tryOnShown = isTryOnShown();
   const categoryHref = (slug: string) =>

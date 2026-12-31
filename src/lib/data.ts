@@ -125,12 +125,14 @@ export async function withRatings(products: Product[]): Promise<Product[]> {
 
 /** Everything the home page shows. */
 export async function getHomeData() {
-  const [categories, featured, newest] = await Promise.all([
+  const [categories, featured, newest, catalog] = await Promise.all([
     getCategories(),
     getProducts({ featured: true, limit: 12 }),
     getProducts({ sort: "new", limit: 40 }),
+    getCatalog(),
   ]);
-  return { categories, featured, newest };
+  // Chosen for the models in the admin area, however old they are.
+  return { categories, featured, newest, front: catalog.filter((p) => p.landing_order) };
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {

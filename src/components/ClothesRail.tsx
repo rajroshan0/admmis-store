@@ -15,6 +15,8 @@ export interface RailGarment extends Garment {
   name: string;
   price: string;
   soldOut: boolean;
+  /** Chosen in the admin area. */
+  chosen: boolean;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));

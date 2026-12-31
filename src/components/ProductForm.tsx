@@ -6,6 +6,7 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import PhotoPlaces, { type Photos } from "@/components/admin/PhotoPlaces";
 import VariantPicker from "@/components/admin/VariantPicker";
 import { saveError, variantName } from "@/lib/adminShared";
+import { tidyColors } from "@/lib/colorPhotos";
 import { colorsIn, type VariantRow } from "@/lib/productOptions";
 import { refreshShop } from "@/lib/refreshShop";
 import { createClient } from "@/lib/supabase/client";
@@ -55,7 +56,7 @@ export default function ProductForm({ categories, product, cost = null, used, ai
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
   const [isActive, setIsActive] = useState(product?.is_active ?? true);
   const [isFeatured, setIsFeatured] = useState(product?.is_featured ?? false);
-  const [photos, setPhotos] = useState<Photos>({ images: product?.images ?? [], worn: product?.studio_worn ?? null, rail: product?.studio_rail ?? null });
+  const [photos, setPhotos] = useState<Photos>({ images: product?.images ?? [], worn: product?.studio_worn ?? null, rail: product?.studio_rail ?? null, tags: product?.image_colors ?? {} });
   const [variants, setVariants] = useState<VariantRow[]>(
     (product?.product_variants ?? []).map((v) => ({ id: v.id, size: v.size ?? "", color: v.color ?? "", stock: String(v.stock) })),
   );
@@ -103,6 +104,7 @@ export default function ProductForm({ categories, product, cost = null, used, ai
 
     setBusy(true);
     const supabase = createClient();
+    const tags = tidyColors(photos.tags, photos.images, colorsIn(variants));
     try {
       const row = {
         name_en: nameEn.trim(),
@@ -118,6 +120,8 @@ export default function ProductForm({ categories, product, cost = null, used, ai
         // Left out when unchanged, so the form also works before 006_admin_area.sql has been run.
         ...(photos.worn !== (product?.studio_worn ?? null) && { studio_worn: photos.worn }),
         ...(photos.rail !== (product?.studio_rail ?? null) && { studio_rail: photos.rail }),
+        // The same for 017_colour_photos_front_page.sql.
+        ...((product?.image_colors || Object.keys(tags).length > 0) && { image_colors: tags }),
       };
 
       let id = productId;

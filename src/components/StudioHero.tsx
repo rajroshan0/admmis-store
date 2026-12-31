@@ -37,8 +37,12 @@ export default function StudioHero({ eyebrow, title, accent, cta, garments, labe
   const [trying, setTrying] = useState(Boolean(tryOn?.open));
   const [ownPhoto, setOwnPhoto] = useState(true);
   const [picks, setPicks] = useState<Picks>(() => {
-    const first = garments.find((g) => g.worn && g.wearer === "woman");
-    const start: Picks = { woman: first ? { slug: first.slug, color: first.colors[0] ?? "" } : null, man: null };
+    // The first one with a picture on the model. The man changes his t-shirt only for clothes chosen in the admin area.
+    const first = (w: Wearer) => {
+      const g = garments.find((x) => x.worn && x.wearer === w && (w === "woman" || x.chosen));
+      return g ? { slug: g.slug, color: g.colors[0] ?? "" } : null;
+    };
+    const start: Picks = { woman: first("woman"), man: first("man") };
     return { ...start, ...(tryOn?.open && asPick(garments, tryOn.item)) };
   });
   const [last, setLast] = useState<Wearer>("woman");

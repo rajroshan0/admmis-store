@@ -35,6 +35,10 @@ export interface Product {
   /** Landing-page pictures made in the admin area. */
   studio_worn?: string | null;
   studio_rail?: string | null;
+  /** Which photo shows which colour. Missing until 017_colour_photos_front_page.sql has been run. */
+  image_colors?: Record<string, string>;
+  /** Place among the clothes chosen for the front page. Empty: the website decides. */
+  landing_order?: number | null;
   created_at: string;
   product_variants?: Variant[];
   /** Average stars and number of customer reviews. Missing when there are none. */
