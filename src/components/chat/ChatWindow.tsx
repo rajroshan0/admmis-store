@@ -76,10 +76,10 @@ export default function ChatWindow({ first, words, customer, product, start = ""
     setNote("");
     key.current = null;
     try {
-      const { blob } = await resizeImage(file, 1600, 0.82);
+      const { blob } = await resizeImage(file, 1600, 0.82, false, true);
       setPhoto({ blob, url: URL.createObjectURL(blob) });
     } catch {
-      setNote("This photo could not be opened. Try another one.");
+      setNote(words.badPhoto);
     }
   }
 
@@ -96,21 +96,16 @@ export default function ChatWindow({ first, words, customer, product, start = ""
     setNote("");
     key.current ??= crypto.randomUUID();
     try {
-      let request: RequestInit;
-      if (customer) {
-        const form = new FormData();
-        form.set("customer", customer);
-        form.set("key", key.current);
-        form.set("text", clean);
-        if (photo) form.set("photo", photo.blob, "photo");
-        request = { method: "POST", body: form };
-      } else {
-        request = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key.current, text: clean, product: about?.id ?? null }) };
-      }
-      const response = await fetch(address, request);
+      const form = new FormData();
+      form.set("key", key.current);
+      form.set("text", clean);
+      if (customer) form.set("customer", customer);
+      else if (about) form.set("product", about.id);
+      if (photo) form.set("photo", photo.blob, "photo");
+      const response = await fetch(address, { method: "POST", body: form });
       if (!response.ok) {
         const why = ((await response.json().catch(() => ({}))) as { error?: string }).error;
-        setNote(why === "too_many" ? words.tooMany : why === "signed_out" ? words.signedOut : why === "closed" ? words.closed : words.failed);
+        setNote(why === "too_many" ? words.tooMany : why === "signed_out" ? words.signedOut : why === "closed" ? words.closed : why === "bad_photo" ? words.badPhoto : words.failed);
         return;
       }
       key.current = null;
@@ -144,7 +139,7 @@ export default function ChatWindow({ first, words, customer, product, start = ""
               {m.photo && (
                 <a href={m.photo} target="_blank" rel="noreferrer" className="-mx-2 my-1 block">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private photo, only for the people in this chat */}
-                  <img src={m.photo} alt={words.photo} width={320} height={320} loading="lazy" className="h-auto max-h-80 w-full rounded-2xl bg-sand object-contain" />
+                  <img src={m.photo} alt={m.from_shop ? words.photo : words.customerPhoto} width={320} height={320} loading="lazy" className="h-auto max-h-80 w-full rounded-2xl bg-sand object-contain" />
                 </a>
               )}
               {m.body && <p className="whitespace-pre-line">{m.body}</p>}
@@ -167,8 +162,8 @@ export default function ChatWindow({ first, words, customer, product, start = ""
         {photo && (
           <div className="mb-3 flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- picture chosen on this device */}
-            <img src={photo.url} alt="Photo to send" className="h-24 w-24 rounded-xl bg-sand object-cover" />
-            <button type="button" onClick={() => { key.current = null; setPhoto(null); }} className="min-h-[44px] text-sm underline underline-offset-4">Remove photo</button>
+            <img src={photo.url} alt={words.photoToSend} className="h-24 w-24 rounded-xl bg-sand object-cover" />
+            <button type="button" onClick={() => { key.current = null; setPhoto(null); }} className="min-h-[44px] text-sm underline underline-offset-4">{words.removePhoto}</button>
           </div>
         )}
         <label htmlFor="chat-text" className="sr-only">{words.write}</label>
@@ -179,12 +174,10 @@ export default function ChatWindow({ first, words, customer, product, start = ""
           className="input !rounded-2xl"
         />
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-          {customer && (
-            <label className="btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-brand">
-              Add photo
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-            </label>
-          )}
+          <label className="btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-brand">
+            {words.addPhoto}
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
           <button type="submit" disabled={busy || (!text.trim() && !photo)} className="btn-brand">{busy ? words.sending : words.send}</button>
         </div>
       </form>

@@ -22,6 +22,7 @@ Every admin who connected Telegram gets the questions, and only admins can answe
 
 - A customer who has left gets one email that there is an answer, if the shop's emails are switched on (`docs/bill-email.md`).
 - **Waiting** in Admin means nobody has answered yet. For a last "thank you", press **No answer needed**.
-- Customers can't send photos. They can write up to 15 messages in 10 minutes and 60 a day.
+- Customers can send photos too, up to 20 a day. They arrive in Telegram and in Admin. This needs `supabase/migrations/016_chat_customer_photos.sql`.
+- Customers can write up to 15 messages in 10 minutes and 60 a day.
 - Only the customer and admins can open a photo. Photos are kept in Supabase → Storage → `shop-chat`.
 - Changed the bot's token? Change it in Render and in the Google script.

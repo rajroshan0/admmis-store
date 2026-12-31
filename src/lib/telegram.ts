@@ -6,11 +6,12 @@ export const telegramReady = () => token() !== null;
 
 const API = "https://api.telegram.org";
 
-export async function telegram<T>(method: string, body: object): Promise<T> {
+/** Plain settings, or a form when a file goes with them. */
+export async function telegram<T>(method: string, body: object | FormData): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API}/bot${token()}/${method}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(15_000),
+      method: "POST", ...(body instanceof FormData ? { body } : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), cache: "no-store", signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
     // The address holds the token, so the original message must not reach the log.

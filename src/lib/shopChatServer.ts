@@ -49,6 +49,12 @@ export async function storeChatPhoto(customer: string, key: string, file: Buffer
   return path;
 }
 
+/** For a photo whose message was not saved. */
+export async function dropChatPhoto(path: string) {
+  const { error } = await createAdminClient().storage.from(BUCKET).remove([path]);
+  if (error) console.error("Chat photo not removed:", error.message);
+}
+
 export async function chatPhotoLink(path: string) {
   const { data, error } = await createAdminClient().storage.from(BUCKET).createSignedUrl(path, 3600);
   return error ? null : data.signedUrl;
@@ -72,24 +78,34 @@ export function tellShop(customer: string, messageId: string) {
       const [{ data: people }, { data: admins }, { data }, name] = await Promise.all([
         admin.from("shop_telegram").select("telegram_id, user_id"),
         admin.from("profiles").select("id").eq("role", "admin"),
-        admin.from("shop_chat_messages").select("body, products(name_en, slug, price)").eq("id", messageId).maybeSingle(),
+        admin.from("shop_chat_messages").select("body, photo, products(name_en, slug, price)").eq("id", messageId).maybeSingle(),
         nameOf(admin, customer),
       ]);
       if (!data) return;
-      const message = data as unknown as { body: string; products: { name_en: string; slug: string; price: number } | null };
+      const message = data as unknown as { body: string; photo: string | null; products: { name_en: string; slug: string; price: number } | null };
       const text = [
         `Question from ${name}`,
         ...(message.products ? [`About: ${message.products.name_en}, ${formatNPR(message.products.price)}`, absoluteUrl(`/product/${message.products.slug}`)] : []),
-        "", message.body, "",
+        "", ...(message.body ? [message.body] : []), ...(message.photo ? ["(With a photo)"] : []), "",
         "To answer, reply to this message with text or a photo.",
       ].join("\n");
+      // Sent as a file, so the private photo needs no public address.
+      const photo = message.photo ? (await admin.storage.from(BUCKET).download(message.photo)).data : null;
       for (const person of (people ?? []).filter((p) => (admins ?? []).some((a) => a.id === p.user_id))) {
         try {
           const sent = await telegram<{ message_id: number }>("sendMessage", {
             chat_id: person.telegram_id, text, link_preview_options: { is_disabled: true },
             reply_markup: { inline_keyboard: [[{ text: "Open in Admin", url: absoluteUrl(`/admin/chats?c=${customer}`) }]] },
           });
-          await admin.from("shop_chat_telegram").upsert({ telegram_id: person.telegram_id, message_id: sent.message_id, user_id: customer });
+          const remember = (id: number) => admin.from("shop_chat_telegram").upsert({ telegram_id: person.telegram_id, message_id: id, user_id: customer });
+          await remember(sent.message_id);
+          if (photo) {
+            const form = new FormData();
+            form.set("chat_id", String(person.telegram_id));
+            form.set("caption", `Photo from ${name}. Reply here to answer.`);
+            form.set("photo", photo, "photo.jpg");
+            await remember((await telegram<{ message_id: number }>("sendPhoto", form)).message_id);
+          }
         } catch (error) {
           console.error("Question not sent to Telegram:", (error as Error)?.message);
         }
