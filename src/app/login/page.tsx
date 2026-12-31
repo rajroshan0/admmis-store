@@ -24,7 +24,7 @@ export default async function LoginPage({
         <p className="mb-6 mt-2 text-ink-soft">
           {sp.next ? t("auth.login_to_continue") : t("auth.login_sub")}
         </p>
-        <AuthForm mode="login" next={next} initialError={sp.error === "confirm" ? "err.generic" : undefined} />
+        <AuthForm mode="login" next={next} initialError={sp.error === "reset" ? "auth.reset_expired" : sp.error === "link" ? "auth.link_old" : undefined} notice={sp.error === "confirmed" ? "auth.link_confirmed" : undefined} />
       </div>
     </div>
   );

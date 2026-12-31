@@ -196,6 +196,8 @@ export const en = {
   "auth.reset_done": "Your password was changed.",
   "auth.reset_expired": "This reset link has expired. Please request a new one.",
   "auth.back_to_login": "Back to log in",
+  "auth.link_confirmed": "Your email is confirmed. Log in with the password you chose.",
+  "auth.link_old": "This link is too old or was already used. Try to log in. If that doesn't work, create your account again and we'll send a new link.",
 
   // checkout
   "checkout.title": "Checkout",
@@ -498,6 +500,8 @@ export const ne: Dict = {
   "auth.reset_done": "तपाईंको पासवर्ड परिवर्तन भयो।",
   "auth.reset_expired": "यो रिसेट लिङ्कको म्याद सकियो। कृपया नयाँ लिङ्क मगाउनुहोस्।",
   "auth.back_to_login": "लगइनमा फर्कनुहोस्",
+  "auth.link_confirmed": "तपाईंको इमेल पुष्टि भयो। आफूले राखेको पासवर्डले लगइन गर्नुहोस्।",
+  "auth.link_old": "यो लिङ्क पुरानो भयो वा पहिल्यै प्रयोग भइसक्यो। लगइन गरेर हेर्नुहोस्। भएन भने फेरि खाता बनाउनुहोस्, हामी नयाँ लिङ्क पठाउँछौँ।",
 
   "checkout.title": "चेकआउट",
   "checkout.shipping": "डेलिभरी विवरण",

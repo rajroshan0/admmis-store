@@ -12,10 +12,13 @@ export default function AuthForm({
   mode,
   next,
   initialError,
+  notice,
 }: {
   mode: "login" | "signup";
   next: string;
   initialError?: DictKey;
+  /** Good news above the button. */
+  notice?: DictKey;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -134,6 +137,7 @@ export default function AuthForm({
         )}
       </div>
 
+      {notice && !error && <p role="status" className="rounded-xl bg-sand px-4 py-3 text-sm">{t(notice)}</p>}
       {error && (
         <p role="alert" className="rounded-xl bg-brand-light px-4 py-3 text-sm text-brand-dark">
           {t(error)}
