@@ -4,6 +4,7 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendShopEmail, shopEmailReady } from "@/lib/billEmail";
 import type { ChatMessage } from "@/lib/shopChat";
+import { pushCustomer } from "@/lib/pushServer";
 import { absoluteUrl, site } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { telegram, telegramReady } from "@/lib/telegram";
@@ -116,8 +117,9 @@ export function tellShop(customer: string, messageId: string) {
   });
 }
 
-/** One email when the customer has left, not one for every message. */
+/** A notification and one email when the customer has left, not one for every message. */
 export function tellCustomer(customer: string, messageId: string) {
+  after(() => pushCustomer(customer, (words) => ({ ...words.answer, url: "/ai-fashion/shop", tag: "chat", hours: 24 })));
   if (!shopEmailReady()) return;
   after(async () => {
     try {

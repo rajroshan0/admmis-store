@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import OrderActions from "@/components/OrderActions";
 import { formatDate, orderStage, PaymentBadge, StatusBadge, Timeline } from "@/components/OrderBits";
+import PushAsk from "@/components/push/PushAsk";
 import ReturnList from "@/components/returns/ReturnList";
 import ProductImage from "@/components/ProductImage";
 import { requireUser } from "@/lib/auth";
@@ -102,6 +103,8 @@ export default async function OrderPage({
           </p>
         )}
       </section>
+
+      {!["delivered", "cancelled"].includes(order.status) && <PushAsk about="order" className="mt-4" />}
 
       {(canPay || canCancel) && (
         <div className="mt-6">

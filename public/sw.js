@@ -1,6 +1,6 @@
 /* Admmis service worker — makes the shop installable and gives a friendly offline page.
    Bump VERSION whenever you change this file so old caches are cleared. */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 const IMAGE_CACHE = `images-${VERSION}`;
@@ -106,4 +106,48 @@ self.addEventListener("fetch", (event) => {
         }),
     );
   }
+});
+
+// Notifications: offers, order news and answers from the shop (src/lib/pushServer.ts sends them).
+self.addEventListener("push", (event) => {
+  let note = {};
+  try {
+    note = event.data.json();
+  } catch {
+    /* shown with the words below */
+  }
+  event.waitUntil(
+    self.registration.showNotification(note.title || "Admmis.fashion", {
+      body: note.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      tag: note.tag,
+      renotify: Boolean(note.tag),
+      ...(note.image && { image: note.image }),
+      data: { url: note.url || "/" },
+    }),
+  );
+});
+
+// A tap opens the page it is about, in the shop's open window when there is one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin);
+  const url = target.origin === self.location.origin ? target.href : self.location.origin;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window" });
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        try {
+          await open.focus();
+          await open.navigate(url);
+          return;
+        } catch {
+          /* a new window instead */
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
 });

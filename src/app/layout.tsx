@@ -9,6 +9,8 @@ import Header, { type HeaderUser } from "@/components/Header";
 import Footer from "@/components/Footer";
 import { CartProvider } from "@/components/CartProvider";
 import { LangProvider } from "@/components/LangProvider";
+import PushCard from "@/components/push/PushCard";
+import { PushProvider } from "@/components/push/PushProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import { isAiFashionShown } from "@/lib/aiFashionServer";
 import { getSessionUser } from "@/lib/auth";
@@ -56,7 +58,7 @@ async function loadHeaderUser(): Promise<HeaderUser | null> {
       supabase.from("shop_staff").select("user_id").eq("user_id", user.id).maybeSingle(),
       supabase.from("shop_chats").select("last_at, last_from_shop, customer_seen_at").eq("user_id", user.id).maybeSingle(),
     ]);
-    return { isAdmin: profile?.role === "admin", isStaff: Boolean(staff), avatarPath: profile?.avatar_path ?? null, newAnswer: Boolean(chat?.last_from_shop && Date.parse(chat.last_at) > Date.parse(chat.customer_seen_at)) };
+    return { id: user.id, isAdmin: profile?.role === "admin", isStaff: Boolean(staff), avatarPath: profile?.avatar_path ?? null, newAnswer: Boolean(chat?.last_from_shop && Date.parse(chat.last_at) > Date.parse(chat.customer_seen_at)) };
   } catch {
     return null; // Supabase not configured yet, or temporarily unreachable
   }
@@ -70,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang} suppressHydrationWarning>
       <body>
         <LangProvider lang={lang}>
+          <PushProvider userId={user?.id ?? null}>
           <CartProvider>
             <a
               href="#main"
@@ -81,7 +84,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main id="main">{children}</main>
             <Footer lang={lang} />
             <ServiceWorkerRegister />
+            <PushCard />
           </CartProvider>
+          </PushProvider>
         </LangProvider>
       </body>
     </html>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AskShop from "@/components/chat/AskShop";
+import PushAsk from "@/components/push/PushAsk";
 import { isAiFashionShown } from "@/lib/aiFashionServer";
 import { getSessionUser } from "@/lib/auth";
 import { getProductBySlug } from "@/lib/data";
@@ -42,6 +43,7 @@ export default async function AskShopPage({ searchParams }: { searchParams: Prom
             <AskShop key={found?.id ?? ""} first={chat?.messages ?? []} words={words} product={found ? { id: found.id, name: productName(found, lang), slug: found.slug } : null} />
           )}
         </section>
+        {user && !chat?.error && <PushAsk about="chat" className="mt-4" />}
       </div>
     </div>
   );

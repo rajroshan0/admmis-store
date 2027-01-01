@@ -19,6 +19,7 @@ const GROUPS: { title: string | null; links: { href: string; label: string; coun
       { href: "/admin/customers", label: "Customers" },
       { href: "/admin/reviews", label: "Reviews", count: "reviews" },
       { href: "/admin/promos", label: "Promo codes" },
+      { href: "/admin/notifications", label: "Notifications" },
     ],
   },
   {

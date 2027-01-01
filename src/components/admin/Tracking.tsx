@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { saveError } from "@/lib/adminShared";
+import { tellOrderNews } from "@/lib/orderNews";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Tracking({ orderId, courier, code }: { orderId: string; courier: string; code: string }) {
@@ -20,8 +21,9 @@ export default function Tracking({ orderId, courier, code }: { orderId: string; 
       tracking_code: form.code.trim() || null,
       updated_at: new Date().toISOString(),
     });
+    const told = !error && (await tellOrderNews(orderId, "courier"));
     setBusy(false);
-    setMessage(error ? saveError(error) : "Saved. The customer can see it on their order.");
+    setMessage(error ? saveError(error) : told ? "Saved. The customer got a notification." : "Saved. The customer can see it on their order.");
     router.refresh();
   }
 

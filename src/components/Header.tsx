@@ -12,6 +12,7 @@ import { reviewsCopy } from "@/lib/reviewsCopy";
 import { createClient } from "@/lib/supabase/client";
 
 export interface HeaderUser {
+  id: string;
   isAdmin: boolean;
   /** May use the Sell page. */
   isStaff: boolean;

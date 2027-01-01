@@ -1,24 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
+import { adminClient } from "@/lib/adminApi";
 import { MAX_MESSAGE } from "@/lib/shopChat";
 import { MAX_PHOTO, readChat, storeChatPhoto, tellCustomer } from "@/lib/shopChatServer";
-import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 const answer = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-async function admin() {
-  const user = await getSessionUser();
-  if (!user) return null;
-  const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  return data?.role === "admin" ? supabase : null;
-}
-
 export async function GET(request: NextRequest) {
-  const supabase = await admin();
+  const supabase = await adminClient();
   if (!supabase) return answer({ error: "signed_out" }, 401);
   const customer = z.string().uuid().safeParse(request.nextUrl.searchParams.get("customer"));
   const after = z.string().datetime({ offset: true }).safeParse(request.nextUrl.searchParams.get("after"));
@@ -29,7 +20,7 @@ export async function GET(request: NextRequest) {
 
 /** An answer with text, a photo, or both. */
 export async function POST(request: NextRequest) {
-  const supabase = await admin();
+  const supabase = await adminClient();
   if (!supabase) return answer({ error: "signed_out" }, 401);
   if (Number(request.headers.get("content-length") ?? 0) > MAX_PHOTO + 100_000) return answer({ error: "bad_photo" }, 413);
   const form = await request.formData().catch(() => null);

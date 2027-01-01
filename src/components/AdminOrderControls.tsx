@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { translate, type DictKey } from "@/shared/i18n";
+import { tellOrderNews } from "@/lib/orderNews";
 import { createClient } from "@/lib/supabase/client";
 import type { OrderStatus, PaymentStatus } from "@/shared/types";
 
@@ -31,9 +32,11 @@ export default function AdminOrderControls({
     const patch: Record<string, unknown> = { status: s, payment_status: p };
     if (p === "paid" && paymentStatus !== "paid") patch.paid_at = new Date().toISOString();
     const { error } = await createClient().from("orders").update(patch).eq("id", orderId);
-    setBusy(false);
+    if (error) setBusy(false);
     if (error) return setMsg(error.message.includes("has_returns") ? "This order has a return or exchange. Undo that first." : `Could not save: ${error.message}`);
-    setMsg("Saved.");
+    const told = s !== status && (await tellOrderNews(orderId, "status"));
+    setBusy(false);
+    setMsg(told ? "Saved. The customer got a notification." : "Saved.");
     router.refresh();
   }
 

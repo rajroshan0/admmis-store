@@ -21,6 +21,12 @@ export const BagIcon = (p: P) => (
     <path d="M9 8V6a3 3 0 0 1 6 0v2" />
   </svg>
 );
+export const BellIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+    <path d="M10 21h4" />
+  </svg>
+);
 export const UserIcon = (p: P) => (
   <svg {...base(p)}>
     <circle cx="12" cy="8" r="4" />

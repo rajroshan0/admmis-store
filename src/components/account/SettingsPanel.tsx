@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { saveDetails, useSave } from "@/components/account/useSave";
 import { SparkleIcon } from "@/components/Icons";
+import PushSettings from "@/components/push/PushSettings";
 import { useLang } from "@/components/LangProvider";
 import { AI_FASHION_API } from "@/lib/aiFashion";
+import { pushCopy } from "@/lib/pushCopy";
 import type { ProfileCopy } from "@/lib/profileCopy";
 import { createClient } from "@/lib/supabase/client";
 
@@ -60,6 +62,10 @@ export default function SettingsPanel({ userId, personalize, aiChat, aiHref, sup
             </button>
           ))}
         </div>
+      </Row>
+
+      <Row title={pushCopy(lang).settings.title}>
+        <PushSettings />
       </Row>
 
       <Row title={words.privacy}>
